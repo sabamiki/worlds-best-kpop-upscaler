@@ -53,7 +53,7 @@ This mirror ships the real `pipeline/` modules, the scrubbed `bot/` service with
 | --- | --- |
 | `pipeline/triage.py`, `measure.py`, `request_route.py` | 4-class damage routing, 12-shift stretch averaging, `loss(2)` median, and 725-face smeared-skin detection |
 | `pipeline/compositor.py`, `qpick.py`, `mask_v2.py`, `onepass_masks.py` | Region-aware compositing, Depth Anything V2 + defocus bokeh masking, SAM 3 and ParseNet parsing, and 4KAgent-style rollback |
-| `pipeline/request_v7.py`, `mouth.py`, `mouthcheck.py`, `skin.py`, `prompt_form.py` | Reference-guided FLUX.2 face and mouth passes, 106-pt Otsu iris LAB match, joint skin redraw, and float32 logprob VLM prompt forms |
+| `pipeline/request_v7.py`, `refs.py`, `mouth.py`, `mouthcheck.py`, `skin.py`, `prompt_form.py` | 3D pose/mouth reference picker with occlusion checks, reference-guided FLUX.2 face and mouth passes, 106-pt Otsu iris LAB match, joint skin redraw, and float32 logprob VLM prompt forms |
 | `pipeline/judge.py`, `speck.py`, `whole_frame.py`, `ocr.py`, `tools/bar_check.py` | Blind VLM judge quarantined off skin, dual top-hat speck detector, bokeh and crispness locks, PP-OCRv5 checks, and 0-diff bar gate |
 | `pipeline/gpu_lock.py`, `bot/gpu_share.py`, `bot/quiet.py` | Atomic `O_CREAT|O_EXCL` GPU lock, checkpointed `gpu.promise` yielding, 03:00-03:50 quiet window, and game-aware CPU suspend |
 | `bot/finder_bot.py`, `finder_core.py`, `lines.py`, `history.py`, `basic.py`, `upscale_queue.py`, `upscale_worker.py` | Discord bot, Cloud Vision + SIFT/tone-mapped same-frame verification, versioned SHA cache, deterministic persona engine (`Lines` + `History`), CPU SCRFD and CLIP gates, atomic queue, process-per-job worker, and MP ETAs |
