@@ -4,6 +4,10 @@ Everything in this project started on November 30, 2026, with a pretty straightf
 
 What follows is the actual engineering path, including the literature rabbit holes, the dead ends I threw away, and the 100% zoom comparisons that forced every pivot.
 
+![Original soft 2580x3840 Christmas stage video still vs final approved 2902x4320 bar with 100% eyes, microphone grille, hair, and forearm skin zooms](figures/10-hero-christmas-before-after.jpg)
+
+That Christmas stage still shows the 12-day jump in one glance. At full-frame viewing size, the lighting, expression, and out-of-focus castle lights stay right where they started, while at 100% zoom the blurry video capture resolves into individual eyelashes, dark-brown iris catchlights, honeycomb microphone mesh, distinct hair strands, and fine forearm pores from the `CFG 3.2` skin pass.
+
 ---
 
 ## Day 0: Going straight to the literature
