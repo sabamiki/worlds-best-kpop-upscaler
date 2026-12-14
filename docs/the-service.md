@@ -35,9 +35,9 @@ For the Discord UX itself, users can pick up to **10 attachments** per request, 
 
 ---
 
-## 3. Sharing one 16 GB GPU across four workloads with zero lag
+## 3. Sharing one 16 GB GPU across every workload with zero lag
 
-My 4080 Super isn't a dedicated server card sitting in a rack; it runs my monitors, my games, my local Qwen4 router, overnight LoRA and DAT2 training, and live friend upscales at the same time. **Every guard below exists because Windows actually crashed once at 15.5 GB VRAM, or a background job actually lagged a game, and I refused to let it happen twice.**
+My 4080 Super isn't a dedicated server card sitting in a rack; it runs my monitors, my games, my local Qwen4 [universal-router](https://github.com/sabamiki/universal-router-showcase), overnight LoRA and DAT2 training, and live friend upscales. On top of that, it serves an embeddings endpoint to my laptop for my novel ([CreatorLoop](https://github.com/sabamiki/CreatorLoop)), runs [Bonsai](https://github.com/sabamiki/bonsai-showcase)'s indexing services, and is built to share the card with [depangram](https://github.com/sabamiki/depangram) too. **Every guard below exists because Windows actually crashed once at 15.5 GB VRAM, or a background job actually lagged a game, and I refused to let it happen twice.**
 
 First, `pipeline/gpu_lock.py` coordinates every GPU process across repos through a single atomic lock file created with `O_CREAT | O_EXCL` storing `{"owner", "pid", "since"}`. Dead-PID locks get reclaimed automatically as stale, while unreadable or empty lock files are treated as held so two workers never stomp each other mid-creation.
 
