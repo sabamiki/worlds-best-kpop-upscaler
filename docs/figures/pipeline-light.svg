@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460">
+  <defs>
+    <style>
+      .t { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #0b0b0b; }
+      .sub { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #52514e; }
+      .mut { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #898781; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #52514e; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#52514e"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#eb6834"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1baf7a"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2a78d6"/>
+    </marker>
+  </defs>
+  <rect width="920" height="460" rx="10" fill="#fcfcfb"/>
+
+  <text x="28" y="34" class="t" font-size="16" font-weight="700">End-to-end restoration pipeline: crushed input to 10K+ display output</text>
+  <text x="28" y="54" class="sub" font-size="12">Every photo is upgraded before a pixel is touched, routed by measured damage, and gated region by region</text>
+
+  <!-- Row 1: Stages 0 -> 1 -> 2 -->
+  <!-- Stage 0 -->
+  <rect x="28" y="78" width="262" height="148" rx="9" fill="#f0efec" stroke="#c3c2b7" stroke-width="1.4"/>
+  <text x="44" y="102" class="t" font-size="13" font-weight="700">0. Source Upgrade &amp; Triage</text>
+  <text x="44" y="120" class="mono" font-size="10.5">pipeline/measure.py · triage.py</text>
+  <line x1="44" y1="130" x2="274" y2="130" stroke="#e1e0d9" stroke-width="1"/>
+  <text x="44" y="150" class="sub" font-size="11">- Fetch X origs &amp; Vision web matches</text>
+  <text x="44" y="168" class="sub" font-size="11">- 12-shift stretch + loss(2) median</text>
+  <text x="44" y="186" class="sub" font-size="11">- Route classes A / B / C / D</text>
+  <text x="44" y="204" class="sub" font-size="11">- 725-face smeared-skin detector</text>
+
+  <!-- Arrow 0 -> 1 -->
+  <line x1="290" y1="152" x2="326" y2="152" stroke="#52514e" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 1 -->
+  <rect x="330" y="78" width="256" height="148" rx="9" fill="#eaf3fc" stroke="#2a78d6" stroke-width="1.5"/>
+  <text x="346" y="102" class="t" font-size="13" font-weight="700">1. Native Cleanup &amp; Masks</text>
+  <text x="346" y="120" class="mono" font-size="10.5">cleanup.py · compositor.py</text>
+  <line x1="346" y1="130" x2="570" y2="130" stroke="#e1e0d9" stroke-width="1" opacity="0.6"/>
+  <text x="346" y="150" class="sub" font-size="11">- FBCNN / 1xDeJPG / GaterV3 (no sharpen)</text>
+  <text x="346" y="168" class="sub" font-size="11">- Depth Anything V2 + defocus map M</text>
+  <text x="346" y="186" class="sub" font-size="11">- ParseNet + SAM 3 body/hair/jewelry</text>
+  <text x="346" y="204" class="sub" font-size="11">- PP-OCRv5 text &amp; watermark locks</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="586" y1="152" x2="622" y2="152" stroke="#52514e" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 2 -->
+  <rect x="626" y="78" width="266" height="148" rx="9" fill="#fdf0ea" stroke="#eb6834" stroke-width="1.5"/>
+  <text x="642" y="102" class="t" font-size="13" font-weight="700">2. Protected 4x Base</text>
+  <text x="642" y="120" class="mono" font-size="10.5">DAT2 fine-tune + Kandinsky 2x twice</text>
+  <line x1="642" y1="130" x2="876" y2="130" stroke="#e1e0d9" stroke-width="1" opacity="0.6"/>
+  <text x="642" y="150" class="sub" font-size="11">- Basic tier stops at fine-tuned DAT2 4K</text>
+  <text x="642" y="168" class="sub" font-size="11">- Ultra: Kandinsky 2x twice (8-bit tiled)</text>
+  <text x="642" y="186" class="sub" font-size="11">- spotfix --bright kills hallucinated spots</text>
+  <text x="642" y="204" class="sub" font-size="11">- Bokeh stays plain Lanczos where M high</text>
+
+  <!-- Connector down from Stage 2 to Stage 3 -->
+  <path d="M 759 226 L 759 250 L 160 250 L 160 272" fill="none" stroke="#eb6834" stroke-width="1.6" marker-end="url(#arr-orange)"/>
+  <text x="460" y="244" text-anchor="middle" class="mut" font-size="10.5">Full-resolution 4x frame (up to 10K+ / 150-200 MP) enters reference-guided detail passes</text>
+
+  <!-- Row 2: Stages 3 -> 4 -> Output -->
+  <!-- Stage 3 -->
+  <rect x="28" y="276" width="320" height="156" rx="9" fill="#f3eefc" stroke="#7b5cd6" stroke-width="1.5"/>
+  <text x="44" y="300" class="t" font-size="13" font-weight="700">3. Whole-Person &amp; Face FLUX.2 4B</text>
+  <text x="44" y="318" class="mono" font-size="10.5">request_v7.py · prompt_form.py · onepass.py</text>
+  <line x1="44" y1="328" x2="332" y2="328" stroke="#e1e0d9" stroke-width="1" opacity="0.6"/>
+  <text x="44" y="348" class="sub" font-size="11">- FaceIR + dedicated mouth/teeth window (2 refs)</text>
+  <text x="44" y="366" class="sub" font-size="11">- 106-pt Otsu iris LAB match (within 0.4 L)</text>
+  <text x="44" y="384" class="sub" font-size="11">- VLM fixed form (float32 logprobs, 3-run agree)</text>
+  <text x="44" y="402" class="sub" font-size="11">- Whole-person one-canvas FLUX at 0.5 scale</text>
+  <text x="44" y="420" class="mut" font-size="10.5">  keeps flyaways sharp &amp; eliminates jewelry halos</text>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="348" y1="354" x2="384" y2="354" stroke="#52514e" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 4 -->
+  <rect x="388" y="276" width="286" height="156" rx="9" fill="#e6f7f0" stroke="#1baf7a" stroke-width="1.5"/>
+  <text x="404" y="300" class="t" font-size="13" font-weight="700">4. Multi-Gate QA &amp; Rollback</text>
+  <text x="404" y="318" class="mono" font-size="10">faces · speck · judge · bar_check</text>
+  <line x1="404" y1="328" x2="658" y2="328" stroke="#e1e0d9" stroke-width="1" opacity="0.6"/>
+  <text x="404" y="348" class="sub" font-size="11">- AdaFace IR-101 0.95-0.99 + gallery lock</text>
+  <text x="404" y="366" class="sub" font-size="11">- Speck/MP + mouthcheck + bokeh/OCR gates</text>
+  <text x="404" y="384" class="sub" font-size="11">- Blind VLM judge (quarantined off skin)</text>
+  <text x="404" y="402" class="sub" font-size="11">- 4KAgent-style rollback per region on fail</text>
+  <text x="404" y="420" class="mut" font-size="10.5">  1,059 Python tests + 0-diff bar regression gate</text>
+
+  <!-- Arrow 4 -> Output -->
+  <line x1="674" y1="354" x2="710" y2="354" stroke="#1baf7a" stroke-width="1.6" marker-end="url(#arr-green)"/>
+
+  <!-- Output -->
+  <rect x="714" y="294" width="178" height="120" rx="9" fill="#f0efec" stroke="#1baf7a" stroke-width="1.6"/>
+  <text x="803" y="324" text-anchor="middle" class="t" font-size="13.5" font-weight="700">Display Output</text>
+  <line x1="732" y1="336" x2="874" y2="336" stroke="#e1e0d9" stroke-width="1"/>
+  <text x="803" y="358" text-anchor="middle" class="t" font-size="12" font-weight="600">10K+ / 150-200 MP</text>
+  <text x="803" y="378" text-anchor="middle" class="sub" font-size="10.5">OLED grade v2 + Ultra HDR</text>
+  <text x="803" y="396" text-anchor="middle" class="mut" font-size="10">q95 4:4:4 JPG / HEIC</text>
+</svg>

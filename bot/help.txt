@@ -1,0 +1,22 @@
+Here is how to use the finder and upscaler bot.
+
+**Find the biggest copy**
+- Mention {bot} and attach a photo (or reply to a photo and mention {bot}).
+- The bot checks for an uncompressed original online and posts the best match in {results}.
+- Want a private lookup? Right-click the message, choose Apps -> **Find biggest copy**, and only you see the status updates.
+- Direct X/Twitter originals are free. {search_cap}. Photos without a person (memes, food, screenshots) are filtered locally before spending any search quota.
+
+**Original roulette**
+- When X returns a free upgrade, click the button to spend one web search checking whether a fansite holds an even larger copy.
+
+**Upscale**
+- Mention `{bot} upscale basic` with a photo attached (or reply to one), or press the upscale button under any search result.
+- The worker upgrades the source first, cleans JPEG/compression artifacts, and enlarges to ~4K using the fine-tuned DAT2 model (GPU when free, automatic CPU fallback while training runs).
+- Up to 10 photos per message: pick whichever ones you want from the buttons, and you get pinged in {upscales} as each finishes. {upscale_cap}
+{upscale_note}
+**Other commands**
+- `{bot} left`: check your remaining daily and monthly quota
+- `{bot} leaderboard`: this week's top requesters
+- `{bot} tz +8` (or `{bot} tz America/Toronto`): set your local time zone
+
+{today}{left_month} left in the server's monthly budget.

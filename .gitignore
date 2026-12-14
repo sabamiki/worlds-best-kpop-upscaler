@@ -1,0 +1,40 @@
+# Photos, face sets, crops, embeddings and outputs stay local.
+data/
+outputs/
+inputs/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.tif
+*.tiff
+*.npy
+*.npz
+*.pkl
+
+# Keep the curated showcase figures and generic CLIP person-prompt table.
+!docs/figures/*.jpg
+!bot/person_prompts.npz
+
+# Third-party code and weights stay out of git.
+ComfyUI/
+models/
+weights/
+*.safetensors
+*.pth
+*.ckpt
+*.onnx
+*.bin
+
+# Environments, caches, secrets and OS clutter.
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+logs/
+*.log
+.env
+bot/config.json
+.DS_Store

@@ -1,0 +1,50 @@
+# Readability settings for plainspoken (code scanner on the 6 flagship files).
+
+[code]
+folders = [
+    "pipeline/compositor.py",
+    "pipeline/judge.py",
+    "pipeline/triage.py",
+    "pipeline/gpu_lock.py",
+    "bot/gpu_share.py",
+    "bot/upscale_worker.py",
+]
+done_folders = [
+    "pipeline/compositor.py",
+    "pipeline/judge.py",
+    "pipeline/triage.py",
+    "pipeline/gpu_lock.py",
+    "bot/gpu_share.py",
+    "bot/upscale_worker.py",
+]
+exclude = []
+baseline = ".readability/baseline"
+
+[names]
+frozen = ["im", "rgb", "bgr", "lab", "h", "w", "x", "y", "k", "r", "g", "b"]
+
+[names.glossary]
+e = "error"
+m = "match"
+p = "path"
+f = "file"
+cfg = "settings"
+msg = "message"
+res = "result"
+fn = "callback"
+src = "source"
+dst = "destination"
+req = "request"
+ts = "timestamp"
+ctx = "context"
+
+[prose]
+paths = [
+    "README.md",
+    "docs/*.md",
+]
+exclude = ["tests"]
+vale = true
+
+[gate]
+enabled = true

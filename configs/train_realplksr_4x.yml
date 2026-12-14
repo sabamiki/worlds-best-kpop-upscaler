@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/the-database/traiNNer-redux/refs/heads/master/schemas/redux-config.schema.json
+#
+# 4x RealPLKSR fine-tune for issue 10, run 1 (2026-12-01).
+#
+# Schema: traiNNer-redux's own template options/_templates/train/RealPLKSR/RealPLKSR_gan.yml at commit
+# abb497d9, unpacked to ./workspace\src\traiNNer-redux. Run from that folder (traiNNer looks for
+# experiments\ and the VGG19 file relative to it), in ./workspace\venv-train:
+#   python train.py --auto_resume -opt ./upscaler\configs\train_realplksr_4x.yml
+# tools\train-run.cmd does that under the GPU lock, as the scheduled task "upscaler training".
+#
+# Data (docs/issue-10-run.md):
+#   - GROUP: ./workspace\train\run1\gt_group, the clean list (tools/build_train_lists.py) cut to a
+#     multiple of 8; LR made whole by wtp (configs/wtp_phone_v2.hcl, tools/wtp_degrade.py), then both cut
+#     into aligned 512/128 tiles (tools/tile_pairs.py) so loading keeps up with the GPU.
+#   - BHI_mini: 4,500 512 px PNGs (CC-BY-4.0), LR by the same wtp config.
+#   - Val: 8 clean photos, one 512 px crop each, left out of training. None of the held-out photos
+#     (./workspace\train\run1\holdout.csv) is in any folder here.
+
+name: 4x_group_RealPLKSR_ft
+scale: 4
+use_amp: true
+amp_bf16: true            # research 4.3: bf16 on the 4080 SUPER
+use_channels_last: true
+fast_matmul: false
+use_cuda_graph: false
+use_compile: false
+compile_mode: default
+num_gpu: auto
+manual_seed: 1024         # fixed so a rerun from scratch is comparable
+
+datasets:
+  train:
+    name: group_plus_bhi
+    type: pairedimagedataset
+    dataroot_gt: [
+      ./workspace/train/run1/tiles/gt_group,
+      ./workspace/train/bhi_mini/hr
+    ]
+    dataroot_lq: [
+      ./workspace/train/run1/tiles/lq_group,
+      ./workspace/train/run1/lq_bhi
+    ]
+    lq_size: 96               # research 4.3: 64 to 96
+    use_hflip: true
+    use_rot: true
+
+    num_worker_per_gpu: 8
+    batch_size_per_gpu: 8     # research 4.3: batch 8 fits with plenty of room
+    accum_iter: 1
+
+  val:
+    name: group_val
+    type: pairedimagedataset
+    dataroot_gt: [
+      ./workspace/train/run1/val/gt
+    ]
+    dataroot_lq: [
+      ./workspace/train/run1/val/lq
+    ]
+
+network_g:
+  type: realplksr
+  upsampler: pixelshuffle
+  # The pretrain uses GroupNorm (feats.N.norm.* keys, no layer_norm.* keys), so this must be false or
+  # the strict load fails. The template's default is true.
+  layer_norm: false
+
+network_d:
+  type: dunet
+
+path:
+  pretrain_network_g: ./upscaler/models/upscale/4xNomosWebPhoto_RealPLKSR.safetensors
+  param_key_g: ~
+  strict_load_g: true
+  # The pretrain release has no discriminator, so dunet starts from scratch. That's normal for a GAN
+  # fine-tune, and it's why the stop rule judges checkpoints by eye.
+  resume_state: ~           # --auto_resume picks the newest state in experiments\<name>\training_states
+
+train:
+  ema_decay: 0.999
+  grad_clip: false
+  grad_clip_max_norm: 100
+  optim_g:
+    type: AdamW
+    lr: !!float 5e-5          # a fine-tune: the template's 1e-4 is for training from scratch
+    weight_decay: 0
+    betas: [0.9, 0.99]
+  optim_d:
+    type: AdamW
+    lr: !!float 5e-5
+    weight_decay: 0
+    betas: [0.9, 0.99]
+
+  scheduler:
+    type: MultiStepLR
+    milestones: [20000, 30000]
+    gamma: 0.5
+
+  total_iter: 40000           # research 4.3: aim for 20k to 40k
+  warmup_iter: -1
+
+  # The template's GAN set, unchanged. Research 4.3 asks for moderate strengths.
+  losses:
+    - type: mssimloss
+      loss_weight: 0.5
+    - type: perceptualloss
+      criterion: charbonnier
+      loss_weight: 0.01
+    - type: hsluvloss
+      criterion: charbonnier
+      loss_weight: 1.0
+    - type: ganloss
+      gan_type: vanilla
+      loss_weight: 0.1
+    - type: distsloss
+      loss_weight: 0
+    - type: ldlloss
+      loss_weight: 0
+    - type: ffloss
+      loss_weight: 0
+    - type: cosimloss
+      loss_weight: 0
+    - type: fliploss
+      loss_weight: 0
+    - type: sobeledgeloss
+      loss_weight: 0
+
+  use_moa: false
+
+val:
+  # On, every 5k, on the val split only (clean photos left out of training). The held-out test photos
+  # never go through traiNNer; tools/eval_checkpoint.py scores them after each checkpoint.
+  val_enabled: true
+  val_freq: 5000
+  save_img: true
+  tile_size: 0
+  tile_overlap: 8
+  metrics_enabled: true
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 4
+    ssim:
+      type: calculate_ssim
+      crop_border: 4
+      test_y_channel: false
+
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 5000  # checkpoints every 5k, judged by eye against the baselines
+  save_checkpoint_format: safetensors
+  use_tb_logger: true

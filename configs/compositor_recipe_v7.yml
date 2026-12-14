@@ -1,0 +1,200 @@
+# Compositor recipe v7 (2026-12-02), read by tools/flux_v7.py, docs/v7-wholeface.md. Charles (17:45): "upscale the
+# geometry first and let the lora flux redraw the whole face ... i dont want splotchy blurs and crisp detail stitched
+# together." So: the faithful 4x frame owns the geometry, Flux with our LoRA redraws the WHOLE face crop in one pass
+# (img2img from the faithful crop, the member's reference photo as the reference input, as the refs run did), a
+# sharp faithful 4x brings it to frame size, and it goes back as ONE piece with a wide feather and a LAB
+# low-frequency colour match. Light locks reject a seed; there is no per-region band transfer.
+
+# The faithful frame. auto: DAT2's best checkpoint when logs\train_dat2.done says exit 0 by the base stage
+# (its frames in data\v7\<name>\base_dat2.png), else the RealPLKSR fine-tune iter35000.
+base: auto
+base_frames:
+  ft: './data/photos\results\2026-12-01b\7-compositor-v3\ft\{name}_ft.png'
+  ft_request: './data/photos\results\2026-12-01b\8-gamma-request\{name}_ft.png'
+  dat2: './upscaler\data\v7\{name}\base_dat2.png'
+dat2_eval: './data/photos\results\2026-12-01b\train_dat2'   # eval_dat2_iter*.json
+
+# The sharp faithful 4x run on Flux's output to bring it to frame size (never Nomos: its grid made the crosshatch).
+# ft or dat2.
+flux_upscaler: dat2              # Charles 21:10: DAT2 everywhere, no RealPLKSR left in the path
+upscalers:
+  ft: './workspace\src\traiNNer-redux\experiments\4x_group_RealPLKSR_ft\models\net_g_ema_35000.safetensors'
+
+loras:
+  v6: './upscaler\models\comfy\loras\flux_lora_group_v6\step_01250\lora_weights.safetensors'   # native windows
+  face: './upscaler\models\comfy\loras\flux_lora_group\step_01000\lora_weights.safetensors'   # aligned 512 faces
+  stock: './upscaler\models\comfy\loras\lora_weights.safetensors'   # the restoration LoRA the refs run used
+
+flux:
+  res_ladder: [768]              # 1024 and 896 ran out of memory in the smoke (2026-12-02 18:31: a 5.6 GB desktop,
+                                 # 12 single blocks streamed from pinned memory); 768 fits, 31 s a redraw at 14 steps
+  strengths: [0.8, 0.999]        # img2img from the faithful crop; 0.999 is from noise with the crop as condition
+  # per LoRA where it differs (smoke: v6 at 0.8 keeps the faithful crop's blur; stock with the reference reproduces
+  # the refs run's face)
+  lora_strengths: {v6: [0.999]}
+  steps: 10                      # even steps from the strength down to 0
+  cfg: 4.0                       # against the empty prompt, one pass at a time (memory)
+  seeds: [1183178576, 7, 42]     # seeds 2 and 3 only run when the ones before fail a lock
+  reference: true                # the member's reference photo as reference tokens (time index 10), as the node does
+  card_cap_gb: 13.0              # torch capped at this minus what the card shows minus context_gb
+  context_gb: 0.5                # the CUDA context and allocator outside torch's cap (the smoke's card peak: 13.9 GB)
+  work_gb: 2.8                   # kept free for activations and the VAE when sizing the resident blocks
+
+crop:
+  side_iod: 4.4                  # the crop's side in eye distances: hairline, ears, chin, neck edge
+  down_iod: 0.35                 # its centre sits this far below the eye midpoint
+  # the paste mask: an ellipse turned with the eye line, full inside RIN, cosine to 0 at ROUT (radius units)
+  ellipse_rx_iod: 1.45
+  ellipse_ry_iod: 1.85
+  rin: 0.80
+  rout: 1.05
+  hair_keep: true                # Charles 18:10: v6.1 true's hair is what he likes; the paste stays out of the hair
+  hair_feather_iod: 0.015        # the paste's feather inside the face region and off the hair, eye distances (3 px at least)
+  # the qpick agent's regions (coordinator 19:33): hair is Sapiens hair (max over the head pass) with ParseNet hair;
+  # face, face_skin, eyes and mouth are ParseNet's; clothing holds the hat and the fur. v3's hair when it's missing.
+  regions: './upscaler\data\qpick-true\{name}_regions.npz'
+  lowfreq_sigma_frac: 0.04       # the LAB colour match keeps Flux's detail above G(sigma = this x crop side)
+
+# Locks against the faithful crop, measured at Flux size on the same aligned 512 view (pixels of that view).
+locks:
+  eye_center_px: 5.0
+  eye_open_rel: 0.25             # eye height over width may change this share...
+  eye_open_abs: 0.03             # ...and this much (a closed eye's tiny value moves a lot in share)
+  iris_area_rel: 0.35
+  mouth_corner_px: 7.0
+  outline_px: 7.0                # mean move of the 33 jaw points
+  gallery_drop: 0.025            # AdaFace against her gallery centroid may drop this much (Charles's eye test, 2026-12-03)
+  gallery_flag: 0.01             # ...and past this the face passes with identity_flag: the sheet shows it next to faithful
+  teeth_share_abs: 0.03
+  teeth_share_rel: 0.35
+  teeth_blobs: 2
+  # tooth gaps (Charles 18:10, v6.1 true's gappy Beta): dark vertical separators inside the faithful teeth band
+  gap_new: 0                     # any new separator fails...
+  gap_valley_rel: 2.5            # ...or the mean valley depth past this x the faithful one plus gap_valley_abs
+  gap_valley_abs: 0.05           # (CPU check: v6.1 true's Beta 0.116 against ft's 0.026 fails, glam's 0.051 passes)
+  xhatch_rel: 1.5                # at frame size, the eye's periodic peak may beat the base's by this...
+  xhatch_abs: 6.0                # ...and this, before it fails
+
+# Outside the face: v6.1 true for now, the newest from the sharp retune when it exists.
+outside:
+  - './data/photos\results\2026-12-02\10-true-sharp\{name}_qpick.png'   # the sharp retune's composite (true-level wherever it passes its gates; Christmas Epsilon's hair patch fixed)
+  - './data/photos\results\2026-12-02\8-v6.1\{name}_v6.1-true.png'
+
+# v7b (Charles 18:15): the whole person on the full-body photos (tools/flux_v7.py BODY_NAMES), one person mask
+body:
+  lora: v6                       # trained on body windows too
+  tile: 1024                     # at the frame's half scale (2048 frame px a tile); the smoke's size caps it
+  overlap: 0.375                 # tile overlap share, raised-cosine blends
+  strengths: [0.999]             # 0.7 and 0.9 came back near the base (no CFG, the tile is its own condition); 0.999 with v6 draws the crispest strands
+  pick: 0.999                    # which strength is <name>_v7b.png
+  steps: 10
+  seed: 11                       # one seed and the body prompt for every tile, so it reads as one render
+  lowfreq_sigma: 0.03            # each tile's LAB match to the base, x tile side
+  guided_r: 8                    # the person mask's guided filter at half scale (hair strands against the sky)
+  guided_eps: 0.0004
+
+# The pick for the composites, one rule for every photo (Charles 21:10: "make sure any modifications here generalize to
+# any photo"; the per-photo picks by eye from 19:50 are gone): the first key here whose seed passes, then any other
+# that passes, highest strength first. Stock at 0.999 is the old refs run's photorealism ("ref photorealism"), then
+# the face LoRA and v6 at 0.999; every 0.8 keeps the faithful crop's blur. Teeth: the sanity check only (21:20).
+pick:
+  order: [stock_0.999, face_0.999, v6_0.999]
+
+# refs2 (Charles, about 20:10: "does it look photorealistic and still like epsilon"): a full redraw the way the old refs
+# run made its faces, with three of her references, for each LoRA (each replaces stock; they're fine-tunes of it)
+refs2:
+  loras: [stock, face, v6]
+  max_res: 1024                  # the face's own size up to this; the ladder steps down when it doesn't fit
+  ref_px: 512                    # the aligned references' own size
+  steps: 20                      # the refs run: 20 steps from noise, CFG 4, its seed
+  cfg: 4.0
+  seed: 1183178576
+  hairline_iod: 0.06             # the baby-hair band past the face edge, eye distances
+  hat_clear_iod: 0.35            # no band this close to the hat or fur (covers qpick's brim fill)
+
+# v7.1's skin pass over the pasted face at frame pixels (the 20:05 test: only stock at 0.999 with CFG 4 drew pores;
+# 0.3 and 0.6, v6, or no CFG came back as the input)
+skin:
+  lora: stock
+  tile: 768
+  overlap: 0.375
+  strength: 0.999
+  cfg: 4.0
+  steps: 10
+  seed: 11
+  lowfreq_sigma: 0.03            # pass 1's colour below this x tile side
+
+# the mouth pass (Charles 21:20, the teeth regression): any face whose teeth show
+mouth:
+  lora: stock                    # the restoration LoRA, in ref mode with her references whose teeth show
+  work: 768                      # the working size...
+  across: 512                    # ...with the mouth this wide in it
+  refs: 2                        # what fit next to a 768 redraw on 2026-12-02 (refs2's ladder)
+  ref_px: 384
+  steps: 20
+  cfg: 4.0
+  seeds: [1183178576, 7, 42]
+  min_teeth_share: 0.02          # on the faithful crop's aligned view
+  feather_iod: 0.006             # the inner-lip mask's soft edge
+  lowfreq_sigma: 0.06            # the base's colour below this x crop side
+
+
+
+# v7b textured (coordinator 21:55 from the whole-frame check: texture on all visible skin with the same grain as the
+# face; Charles 21:10: "full person generation, going for fidelity on the skin, body parts, accessories, clothing").
+# The 20:05 test: only stock at 0.999 with CFG 4 draws texture; v7b's v6 without CFG came back smooth. Same tiles and
+# person mask as v7b, on every photo; files tagged tex_, the composite is <name>_v7b_tex.png.
+body_tex: &body_tex
+  lora: stock
+  cfg: 4.0
+  tile: 1024
+  overlap: 0.375
+  strengths: [0.999]
+  pick: 0.999
+  steps: 10
+  seed: 11
+  lowfreq_sigma: 0.03
+  guided_r: 8
+  guided_eps: 0.0004
+  tag: texm_                     # texm_: the material prompt (tex_ tiles were the skin-only prompt)
+  out: _tex
+  face: blend                       # the face on top is blend_face(): Charles's pick from the blend sheet, else 0.5 (v7.1 dropped, 22:10)
+  skin_alphas: [1.0]   # Charles 02:05 on the 1.0 / 0.55 / 0.3 compare: "1.0 the speckle looks photorealistic". The full body-pass texture; it comes down only where a defect shows (the highlight clamp for white flecks, the evening step for patches, the fine-band clip for grit), never for the whole-frame block (was [1.0, 0.75, 0.55, 0.4, 0.25, 0.1, 0.0], picked by texture against the face and capped by the block)
+  skin_chroma: true   # coordinator 06:10, after the eye check on Beta: body grain has no colour of its own (rq-69ab4409's orange dots, Beta's bluish-white glints); flux_v7.skin_chroma
+  rest_tag: tex_                # the bar's redraw (skin-only prompt) everywhere but the clothing
+  clothing_notches: [0.999, 0.999, 0.999]   # retries 1 to 3: the next seed each at full strength (01:07: lower strengths came out soft, Beta 0.28 to 0.31 of v6.1)
+  material_prompt: true   # tools/body_material.py: the photo's materials (Qwen, once) in the body prompt
+  material_keep: {regions: [clothing, hair], filter: false, sigma: 1.5, clip_k: 2.0, notch_k: 6.0, full_detail: true, peak_max: 40, rise_max: 3.0, sharp_margin: 0.15, sharp_max: 2.0, scaled_try: 0.3, stud_tophat: 0.08, pattern_min: 0.85, clean_fallback: true, flat_speckle_max: 2.0, textured_headroom: 3.0}   # keep_material: the repeating-pattern check (filter: the CPU fallback)
+
+# The skin-only pass the bar was made with (tex_, no material prompt): body_compose takes it everywhere but the clothing
+# (body_tex.rest_tag). Run it first, then body_clothing with body_tex, which draws only the clothing's tiles.
+body_rest:
+  <<: *body_tex
+  tag: tex_
+  material_prompt: false
+
+# The face between v7 and refs2 (tools/flux_v7.py stage_blend). Charles, about 22:10: "i think somewhere between v7 and
+# refs2 was the most natural looking to me, when zoomed in." v7b's body goes on blend_face(): picked[name], else use.
+blend:
+  names: [Beta, Delta, Alpha, Gamma, Epsilon]
+  weights: [0.35]               # refs2's share inside v7's paste mask, flat
+  use: 0.35                     # Charles, about 22:45: "v7 texture is excellent maybe 0.35"
+  local: true                   # local_mix: from use toward refs2 where v7 draws more fine lines than refs2 (Beta's eyeshadow)
+  local_area_iod: 0.04          # the fine-line energy is compared over this area (x the eye distance)
+  local_pct: [70, 95]           # v7's extra line energy over refs2 on the skin: from the 70th percentile up, refs2 fully by the 95th
+  local_feather_iod: 0.03       # the share map's feather
+  local_base_pct: [75, 92]      # the faithful base's own lines (lashes, brows, lid edge) keep v7: from its 75th percentile, fully by the 92nd
+  mouth_pass: false             # 00:45: the mouth pass on the blend drew short, crowded teeth on Beta; the teeth come whole from one redraw (teeth_source)
+  picked: {}                    # name: flat weight. Charles, about 23:00: "0.35 looks good for all girls" (the local mix)
+  px: 1024                      # fine_lines: the aligned view (the FFHQ template x2)
+  line_sigma: 1.5
+  line_tol: 0.10                # a face fails above refs2's fine-line energy on the same photo by more than this
+
+# The bar (Charles, 2026-12-02, on Delta's full-body v7b: "if the material were fixed, is perfect, and now the bar"),
+# since 2026-12-03 18:26 the option B build (the body pass on the mic handle with the original's teal put back, his
+# pick); the 2026-12-02 file stays beside it.
+# tools/bar_check.py: a new result for this photo must match it outside the clothing within the tolerance.
+bar:
+  name: Delta
+  path: './upscaler\data\bar\Delta_bar_2026-12-03.png'
+  tolerance: {mean: 0.002, p99: 0.02}

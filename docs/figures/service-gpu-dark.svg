@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 440" width="920" height="440">
+  <defs>
+    <style>
+      .t { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #f0efec; }
+      .sub { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #c3c2b7; }
+      .mut { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; fill: #898781; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #c3c2b7; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c3c2b7"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e87344"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2bc28b"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4c96ed"/>
+    </marker>
+  </defs>
+  <rect width="920" height="440" rx="10" fill="#1a1a19"/>
+
+  <text x="28" y="34" class="t" font-size="16" font-weight="700">Serving 10+ Discord users on one personal 16 GB RTX 4080 Super</text>
+  <text x="28" y="54" class="sub" font-size="12">Zero-cost CPU pre-gates, atomic file queue, cooperative GPU yielding, and automatic CPU fallback when gaming or training</text>
+
+  <!-- Left: Discord & Free Gates -->
+  <rect x="28" y="78" width="236" height="334" rx="9" fill="#262624" stroke="#454440" stroke-width="1.4"/>
+  <text x="44" y="102" class="t" font-size="13" font-weight="700">Discord Bot &amp; Pre-Gates</text>
+  <text x="44" y="120" class="mono" font-size="10">finder_bot.py · finder_core.py</text>
+  <line x1="44" y1="130" x2="248" y2="130" stroke="#2c2c2a" stroke-width="1"/>
+
+  <text x="44" y="152" class="t" font-size="11.5" font-weight="600">1. Zero-cost CPU gates</text>
+  <text x="44" y="169" class="sub" font-size="10.5">- SCRFD-10G + ArcFace (0.40 floor)</text>
+  <text x="44" y="185" class="sub" font-size="10.5">- CLIP ViT-B-32 (drops memes at $0)</text>
+
+  <text x="44" y="211" class="t" font-size="11.5" font-weight="600">2. Source finder (before upscale)</text>
+  <text x="44" y="228" class="sub" font-size="10.5">- Vision Web Detection (900/mo cap)</text>
+  <text x="44" y="244" class="sub" font-size="10.5">- SIFT affine + tone-mapped verify</text>
+  <text x="44" y="260" class="sub" font-size="10.5">- Public-IP DNS check (no SSRF)</text>
+
+  <text x="44" y="286" class="t" font-size="11.5" font-weight="600">3. Live picker &amp; UX</text>
+  <text x="44" y="303" class="sub" font-size="10.5">- Up to 10 attachments per picker</text>
+  <text x="44" y="319" class="sub" font-size="10.5">- Single message edited in place</text>
+  <text x="44" y="335" class="sub" font-size="10.5">- Measured MP ETA (timings.jsonl)</text>
+  <text x="44" y="351" class="sub" font-size="10.5">- q95 4:4:4 step-down under 9.5 MB</text>
+  <text x="44" y="388" class="mut" font-size="10">Atomic os.replace writes everywhere</text>
+
+  <!-- Arrow Bot -> Arbiter -->
+  <line x1="264" y1="245" x2="306" y2="245" stroke="#c3c2b7" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Middle: Queue & GPU Arbiter -->
+  <rect x="310" y="78" width="276" height="334" rx="9" fill="#1d2c3e" stroke="#4c96ed" stroke-width="1.6"/>
+  <text x="326" y="102" class="t" font-size="13" font-weight="700">Queue &amp; GPU Sharing Arbiter</text>
+  <text x="326" y="120" class="mono" font-size="10.5">gpu_lock.py · gpu_share.py · quiet.py</text>
+  <line x1="326" y1="130" x2="570" y2="130" stroke="#2c2c2a" stroke-width="1" opacity="0.6"/>
+
+  <text x="326" y="152" class="t" font-size="11.5" font-weight="600">File-backed queue &amp; isolation</text>
+  <text x="326" y="169" class="sub" font-size="10.5">- queue/ -&gt; work/ -&gt; done/ (2 retries)</text>
+  <text x="326" y="185" class="sub" font-size="10.5">- Child process per job (all RAM freed)</text>
+  <text x="326" y="201" class="sub" font-size="10.5">- Idle code-stamp self-restart on deploy</text>
+
+  <text x="326" y="227" class="t" font-size="11.5" font-weight="600">Cooperative GPU handoff</text>
+  <text x="326" y="244" class="sub" font-size="10.5">- O_CREAT|O_EXCL gpu.lock (stale PID fix)</text>
+  <text x="326" y="260" class="sub" font-size="10.5">- Checkpointed gpu.promise yield</text>
+  <text x="326" y="276" class="sub" font-size="10.5">- 10 s grace prevents premature CPU drop</text>
+
+  <text x="326" y="302" class="t" font-size="11.5" font-weight="600">PC responsiveness guards</text>
+  <text x="326" y="319" class="sub" font-size="10.5">- 13 GB VRAM watchdog (2 s poll)</text>
+  <text x="326" y="335" class="sub" font-size="10.5">- 03:00-03:50 nightly quiet window</text>
+  <text x="326" y="351" class="sub" font-size="10.5">- Game-aware psutil suspend/resume</text>
+  <text x="326" y="367" class="mut" font-size="10">  (ignores Epic/Riot/Steam tray launchers)</text>
+  <text x="326" y="388" class="mut" font-size="10">120 s calm timer after desktop/game use</text>
+
+  <!-- Branch Arrows to 3 Lanes -->
+  <path d="M 586 150 L 634 134" fill="none" stroke="#2bc28b" stroke-width="1.6" marker-end="url(#arr-green)"/>
+  <path d="M 586 245 L 634 245" fill="none" stroke="#e87344" stroke-width="1.6" marker-end="url(#arr-orange)"/>
+  <path d="M 586 340 L 634 356" fill="none" stroke="#c3c2b7" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Right 1: GPU Fast Lane -->
+  <rect x="638" y="78" width="254" height="102" rx="9" fill="#183028" stroke="#2bc28b" stroke-width="1.5"/>
+  <text x="654" y="101" class="t" font-size="12.5" font-weight="700">GPU Lane (card free &gt;= 5 GB)</text>
+  <text x="654" y="119" class="mono" font-size="10">bf16 · 384 px tiles · ~20 s/MP</text>
+  <text x="654" y="139" class="sub" font-size="10.5">- Live friend upscales jump ahead of</text>
+  <text x="654" y="155" class="sub" font-size="10.5">  long training at next checkpoint</text>
+  <text x="654" y="170" class="mut" font-size="10">  56 MP tile cap · 48 B/px RAM check</text>
+
+  <!-- Right 2: CPU Fallback Lane -->
+  <rect x="638" y="194" width="254" height="102" rx="9" fill="#36231c" stroke="#e87344" stroke-width="1.5"/>
+  <text x="654" y="217" class="t" font-size="12.5" font-weight="700">CPU Fallback (GPU busy)</text>
+  <text x="654" y="235" class="mono" font-size="10">fp32 · 4 threads · 192 px · ~700 s/MP</text>
+  <text x="654" y="255" class="sub" font-size="10.5">- Runs while experiments hold the 4080</text>
+  <text x="654" y="271" class="sub" font-size="10.5">- Enforces 1.5 GB free RAM admission</text>
+  <text x="654" y="286" class="mut" font-size="10">  suspends cleanly if a game launches</text>
+
+  <!-- Right 3: Co-tenants -->
+  <rect x="638" y="310" width="254" height="102" rx="9" fill="#262624" stroke="#454440" stroke-width="1.4"/>
+  <text x="654" y="333" class="t" font-size="12.5" font-weight="700">Same-PC Co-Tenants</text>
+  <text x="654" y="351" class="mono" font-size="10">RTX 4080 Super (16 GB VRAM)</text>
+  <text x="654" y="371" class="sub" font-size="10.5">- Overnight LoRA / DAT2 training</text>
+  <text x="654" y="387" class="sub" font-size="10.5">- Local Qwen4-35B router &amp; PC gaming</text>
+  <text x="654" y="402" class="mut" font-size="10">  desktop stays lag-free at all times</text>
+</svg>

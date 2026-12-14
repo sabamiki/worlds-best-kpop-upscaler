@@ -1,0 +1,191 @@
+# The request runner's v7 settings (tools/request_v7.py, pipeline/request_v7.py, docs/request-runner.md).
+# Charles (VS Code, 2026-12-02 ~18:20): every photo in the "images to upscale" thread through v7, one command and a
+# nightly batch. The v7 chain itself (the crop, the Flux pass, the locks, the paste) is configs/compositor_recipe_v7.yml;
+# this file only says how much of it each face and each photo gets.
+
+# The faithful frame: DAT2's best checkpoint (lowest real LPIPS in dat2_eval) once logs\train_dat2.done reads exit 0,
+# else the RealPLKSR fine-tune iter35000.
+base:
+  dat2_eval: './data/photos\results\2026-12-01b\train_dat2'
+  fallback: './workspace\src\traiNNer-redux\experiments\4x_group_RealPLKSR_ft\models\net_g_ema_35000.safetensors'
+  # an upscale whose input shows its JPEG blocks (flux_v7.jpeg_blockiness at least this) goes through FBCNN at its own
+  # size, and a second base made from that (base_redraw.png) is what the redraws start from (Charles said yes
+  # 2026-12-03; models\restore_1x\fbcnn_color.pth, pipeline/cleanup.py). base.png, the outside frame and every pixel
+  # that isn't redrawn stay from the input as it is: on rq-0e3bba8e a base from the deblocked input lost DAT2's skin
+  # grain (forearm 6.1 to 3.9 on the 1-3 px band) and showed the block seams more. On the day's inputs 1.35 to 1.90
+  # came down to 1.05 to 1.18; the clean photo (8af2ac65) sits at 1.03
+  deblock_min: 1.3
+
+# Who a face is. AdaFace (tools/flux_lora_v5.Ident, the embedding v7's locks use) against each member's gallery
+# centroid in data\refs\centroids.npz (read only). A face is hers when her cosine is at least `floor` and beats the
+# next member by `margin`; anything else, ambiguous included, is a non-member face. Checked on the 10 test photos
+# (CPU, 2026-12-02): own member 0.60 to 0.74, the next member 0.07 to 0.35, margins 0.27 to 0.67 (slide 3, the face
+# behind the phone, reads 0.07 and is a non-member face, as it should be). The sort's own floors were 0.45 to 0.50
+# with a 0.25 margin on its seed faces.
+identity:
+  floor: 0.45
+  margin: 0.20
+  min_face_px: 40          # input pixels: smaller faces aren't identified or redrawn (they stay faithful)
+
+# How hard Flux redraws a member's face: by the face's width in input pixels, then the photo's damage class.
+# Not tuned by eye yet: v7 hadn't run on the card when this was written, and the one anchor is v7's pick (0.8 for
+# the 10 test photos, faces 150 to 600 px, classes C and D). Move these numbers once the v7 sheets have verdicts.
+strength:
+  by_face_px:              # [up to this many px wide, strength]; the last row covers everything bigger
+    - [80, 0.45]
+    - [140, 0.60]
+    - [260, 0.72]
+    - [100000, 0.80]
+  by_damage:               # added to the size's strength (pipeline/measure.py classes, after the smeared-face rule)
+    D: 0.0                 # clean
+    B: -0.05               # big but grainy
+    C: -0.08               # soft or blown up
+    A: -0.15               # small phone or social copy
+    '': -0.08              # no class measured
+  processed: -0.10         # flagged processed on top (docs/processed-photos.md: moderate face texture)
+  min: 0.35                # under this the face stays faithful
+  max: 0.85
+  retry_drop: 0.15         # every seed failed the locks: one more try this much lower, then the faithful face
+  seeds: [1183178576, 7]   # the second only runs when the first fails a lock
+
+# A face that isn't a member's: the stock Flux restoration LoRA (C.STOCK_LORA), no reference photo, low strength.
+# Its gate is identity against its own faithful face, since there's no gallery to check against. Failing it
+# keeps the faithful face. A member's LoRA or reference never touches it.
+non_member:
+  strength: 0.30
+  min_face_px: 80          # smaller non-member faces stay faithful
+  identity_vs_base: 0.90   # AdaFace cosine between the redraw and its own faithful crop
+
+# A face mostly out of focus (the compositor's bokeh region over its box) stays faithful.
+bokeh_face_share: 0.5
+
+# v7b, the whole person (configs/compositor_recipe_v7.yml body: section for the tiles and the prompt): runs when the
+# person's clothing and bare skin cover at least `area_vs_face` times the main face's box, or the person is at least
+# `height_vs_face` face heights tall. Text, logos and the out-of-focus parts keep the faithful frame, and so do
+# non-member faces (their heads are cut out of the person mask, grown by `nonmember_head_pad` face widths).
+body:
+  area_vs_face: 4.0
+  height_vs_face: 3.5
+  strength: 0.45
+  strength_processed: 0.35
+  nonmember_head_pad: 0.6
+
+# Two routes picked from the start file's measurements (pipeline/request_route.py decide() and damage_reading(),
+# docs/request-runner.md "Zoom detail and restore"). Charles (Discord, 2026-12-02 21:30): "for epsilon's bikini selfie
+# photo, the damage for that one seems to be overall blurriness/grain. for her other more high quality bikini photos
+# the goal for that is just to add generative texture and detail for a big zoom without smushing the picture."
+# Only --v7 runs use them; the old chain keeps its three routes. Every number here reads pipeline/measure.py's
+# measurements of the start file (route.json "measured"), never its name.
+routes:
+  # Blurry, first reading: loss2_median, the share of a detailed tile's fine detail that a 2x round trip loses
+  # (median over the most detailed tiles). A native photo reads 0.2 to 0.45. measure.py's calibration put every 2x
+  # blow-up at 0.020 to 0.0665 (saved at q60 or q90 after the blow-up), so under 0.02 sits below that whole group:
+  # blown up by more than 2x, with no fine detail left at the stored size.
+  blur_loss2: 0.02
+  # Blurry, second reading: the smeared-face lines from pipeline/measure.py, the first part of the processed check. A
+  # face at least smeared_face_px wide whose calm skin reads under smeared_skin and the hair beside it under
+  # smeared_hair. Same numbers as measure.py (TEXTURE_SMEARED_SKIN, TEXTURE_SMEARED_HAIR, FACE_MIN_PX), so a photo
+  # flagged processed always counts as blurry here. Needs a face; with none only the loss2 reading can fire.
+  smeared_face_px: 120
+  smeared_skin: 0.06
+  smeared_hair: 0.115
+  # Grainy: noise_route (grain measured on a 2x downscaled copy) at or over this. It's measure.py's class B line
+  # (NOISE_VISIBLE_SIGMA): on its calibration crops 1.2 showed a faint fine grain and 1.6 and up showed it plainly.
+  grain_noise: 1.5
+  # Restore never claims a stored file at or under this many megapixels: measure.py's class A line (SMALL_MAX_MP, a
+  # phone or social copy). There the enlargement is the restoration, so those keep the usual chain.
+  small_mp: 1.2
+  # Soft: a photo triage sends to clean up at full size whose measured class is in this list restores (at 1x) even
+  # when none of the readings above fire. Class C is measure.py's "real detail well below the stored size", which on
+  # a big phone photo is its noise reduction smear and the shadow noise under it (Charles, 2026-12-03, d7a87d3e:
+  # "a superscale touch up ... to get rid of the phone sensor noise and make it look sharp and clean"; taste.md,
+  # "Blurry or grainy photos: restore it by deblurring and removing grain"). Zoom detail keeps truly clean photos.
+  soft_classes: [C]
+  # ...with shadow noise at least this (measure's noise_route). Epsilon's slides 1 and 2, class C at 0.056 and 0.062, are
+  # Charles's own clean examples for zoom detail (taste.md); d7a87d3e reads 0.432 and the next highest C is 0.124
+  soft_noise_min: 0.25
+
+# Zoom detail: a big, clean photo gets a bigger size and generative texture with nothing smoothed away.
+# "Big" is triage's clean up at full size (pipeline/triage.py: real long side and file quality already big enough;
+# request_route.start()'s full_size). Using it keeps the 2 to 3 MP photos triage sends to the usual 4x chain there.
+# "Clean": a damage class in `classes`, not flagged processed, and neither blurry nor grainy by `routes` above.
+# The faithful frame is DAT2 at `scale` (no 1x cleaner, no denoise). v7b then runs over the whole person whatever
+# the person's size, and only its detail above the input's own Nyquist goes in, with v6 glam's back-projection
+# (docs/flux-lora.md "glam", tools/flux_lora_v6.py): the frame shrunk to the input's size equals the faithful frame
+# shrunk the same way. Faces get v7's usual redraw; text and the out-of-focus parts keep the faithful frame.
+zoom_detail:
+  classes: [C, D]          # a soft class C with shadow noise restores first (routes.soft_classes, soft_noise_min)
+  scale: 2                 # times the start file's size (or the wanted scale, when that's smaller)
+  # v7b's strength. A slide 1 test on the card (docs/v7-wholeface.md, v7b) found 0.7 and 0.9 came back near the
+  # base, since with no CFG the tile is its own condition, and v7 itself runs 0.999. The above-Nyquist split and the
+  # back-projection keep the shapes and colours from the faithful frame, so the full strength is safe here.
+  body_strength: 0.999
+  # The OLED grade's local contrast (a mid-frequency unsharp mask) stays off: the middle frequencies are the input's
+  # own, and the grade would move the shrunk-back frame away from the input.
+  sharpen: false
+
+# Restore: a photo that measures blurry or grainy (`routes` above), flagged processed or not. Here the processed
+# flag turns the extra sharpening off and no longer sends the photo to the gentle or clean up route or lowers v7b.
+# A member's face on a processed photo still takes strength.processed (face_plan, unchanged). The size is
+# the one the old routes gave: 1x for clean up at full size, the gentle 2x for a processed photo, else the wanted
+# 4x. The faithful frame is DAT2 (the 1x cleaner isn't on disk yet and the v7 card doesn't look for it), then v7b
+# over the whole person at a strength by damage class. Not tuned by eye: 0.7 and 0.9 came back near the base on the
+# slide 1 test, so the table only backs off for class D, which has the least to restore. A face planned faithful
+# (or one that fails its locks) gets the faithful frame back over its ellipse after v7b, as on every route.
+restore:
+  body_strength_by_damage:
+    A: 0.999               # small phone or social copy (only reached when stored over routes.small_mp)
+    B: 0.999               # big but grainy
+    C: 0.999               # soft or blown up
+    D: 0.9                 # clean by class (measure.py moves a smeared D to C, so the current lines don't reach it)
+    '': 0.999              # no class measured
+
+# The final recipe (Charles approved it on the night of 2026-12-02; tools/flux_v7.py's stages, imported, never copied).
+# Its numbers live in configs/compositor_recipe_v7.yml: refs2 (LoRAs, steps, CFG, seed), blend (the local mix of v7 and
+# refs2) and the body profile named here (the LoRA, CFG, strength, steps, seed, tiles, the clothing gate and the skin
+# grain match). This section only says what the request runner adds around them.
+final:
+  body_profile: body_tex   # the recipe section v7b runs with. Its pick strength (0.999) replaces the body strengths
+                           # above (body.strength, restore's table, zoom_detail.body_strength) on every route: stock
+                           # with CFG 4 only draws texture at 0.999 (the 20:05 test)
+  refs2:                   # refs2's redraw of each member face, at the face's own v7 size so the mix doesn't pull it back to 768
+    res: 1152              # Flux size (the face's own v7 size when that's smaller)...
+    ref_px: 384            # ...with her references at this size...
+    refs: 2                # ...this many of them. Out of memory steps down to 1 reference, then a 512 redraw
+    fallback_loras: [face, v6]   # a member face whose every v7 try failed the locks: refs2 alone with these, in order, before faithful (coordinator 2026-12-03)
+  hair_colour_sigma: 8      # the hair's colour and brightness come back from the base below this sigma, in input pixels (x the frame's scale); coordinator 2026-12-03
+  paste_min_share: 0.3     # a face whose paste mask (ellipse x hair mask) keeps less of its ellipse than this (a
+                           # second face the face region doesn't cover) pastes on the hair-only mask instead
+  material_timeout_s: 1500 # Qwen's material tags (tools/body_material.py tag, CPU, about 3 minutes), then the encode;
+                           # over this, or an error, and the clothing tries run on the shared body prompt
+  parse_timeout_s: 1500    # then the SAM 3 body parse (tools/body_parse.py, CPU, about 2 minutes); over this, or an
+                           # error, and v7b reads the compositor's regions as before (no accessories kept)
+  parse_max_px: 2048       # the parse's long side: the start file's own size up to this (flux_v7 parses a quarter of
+                           # its 4x frames, the input's size)
+  outside:                 # the frame flux_v7 calls v6.1 true (its recipe's outside:), made per request after the base
+    source: ft             # the fine-tune 4x (base.fallback's checkpoint). v6.1 true is built on this frame (v6's plan
+                           # base, 7-compositor-v3\ft) and never redraws the clothing, accessories or text: on the
+                           # clothing it measured 1.00 of ft's crispness on Beta and Delta, and ft is 1.2 to 1.6x
+                           # DAT2's there. ft failing: the job's base, logged as the last resort
+  mouth_window: true       # v6's mouth window on each redrawn face (Charles: "6.1 did the best teeth"): the teeth
+                           # come from it, else refs2, else v7 (flux_v7.teeth_source)
+
+# Flux's working size for a face crop: the crop is resized to this range (a crop smaller than min_res is enlarged
+# for Flux and shrunk back after). The top is v7's smoke result when data\v7\smoke.json exists.
+flux_res:
+  min: 512
+  max: 1152               # the face at its own crop size up to here (coordinator 2026-12-03, sheet 14); 1280 peaked at 13.1 GB
+  native: true            # ignore v7's smoke cap (768) for the faces
+  work_gb: {768: 2.8, 1024: 5.0, 1152: 6.0}   # load_flux's work room for the largest face drawn (request_v7.face_work_gb)
+
+card:
+  cap_gb: 13.0             # torch's cap (minus what the card shows)
+  kill_gb: 14.5            # the batch's watchdog kills a photo past this (the PC crashed at 15.5 GB)
+
+# Output per request: B:\...\results\requests\<short>\
+out_root: './data/photos\results\requests'
+main_look: natural         # the main final and the sheet's main column: natural, or oled for a set Charles asked to see graded (the Christmas set, docs/issue-1-tonight.md); the OLED copy is always written as _oled
+oled_strength: 0.8
+hdr_headroom_stops: 2.5
+jpeg_quality: 95           # 4:4:4 (pipeline/imgio.write_final writes these two; kept here for the record)
+heic_quality: 90

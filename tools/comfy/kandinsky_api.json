@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "kandinsky/input.png"
+    }
+  },
+  "2": {
+    "class_type": "LoadKandinskyImageSR",
+    "inputs": {
+      "compile_vae_decoder": false,
+      "compile_vae_encoder": false,
+      "compile_dit": false,
+      "attention": "native"
+    }
+  },
+  "3": {
+    "class_type": "KandinskyImageSRUpscale",
+    "inputs": {
+      "imagesr_model": ["2", 0],
+      "image": ["1", 0],
+      "scale": "x4",
+      "creativity": 4
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["3", 0],
+      "filename_prefix": "kandinsky/out"
+    }
+  }
+}

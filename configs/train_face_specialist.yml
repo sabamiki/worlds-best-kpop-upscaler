@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/the-database/traiNNer-redux/refs/heads/master/schemas/redux-config.schema.json
+#
+# The face specialist (roadmap item 2, docs/face-specialist.md): a 4x RealPLKSR fine-tuned only on aligned
+# face crops of the five members, for the face region in the compositor. A plain conditional upscaler: it
+# only sharpens an existing photo.
+#
+# Starts from run 1's fine-tune at iter35000 (the EMA net the compositor's ft frames use) and its own
+# discriminator at 35000, so the GAN picks up where run 1 left it. Same template, losses and settings
+# as configs/train_realplksr_4x.yml, except:
+#   - data: only the face pairs (tools/face_specialist_data.py, ./workspace\train\face_spec), 512 GT
+#     and 128 LR, so lq 96 is a random cut of three quarters of each crop;
+#   - hflip only: a face turned 90 degrees is never in the compositor's aligned input;
+#   - no traiNNer validation: tools/eval_face_specialist.py scores every checkpoint on the 20 held-out
+#     test pairs' faces instead;
+#   - checkpoints every 2.5k.
+# tools/train_face.py writes the settled copy (batch, total_iter, milestones from the smoke) to
+# ./workspace\train\face_spec\train_face_specialist.run.yml; edit this file, not that one.
+
+name: 4x_group_face_RealPLKSR
+scale: 4
+use_amp: true
+amp_bf16: true
+use_channels_last: true
+fast_matmul: false
+use_cuda_graph: false
+use_compile: false
+compile_mode: default
+num_gpu: auto
+manual_seed: 1024
+
+datasets:
+  train:
+    name: group_faces
+    type: pairedimagedataset
+    dataroot_gt: [
+      ./workspace/train/face_spec/gt
+    ]
+    dataroot_lq: [
+      ./workspace/train/face_spec/lq
+    ]
+    lq_size: 96
+    use_hflip: true
+    use_rot: false
+
+    num_worker_per_gpu: 8
+    batch_size_per_gpu: 8
+    accum_iter: 1
+
+network_g:
+  type: realplksr
+  upsampler: pixelshuffle
+  layer_norm: false         # the pretrain uses GroupNorm (configs/train_realplksr_4x.yml)
+
+network_d:
+  type: dunet
+
+path:
+  pretrain_network_g: ./workspace/src/traiNNer-redux/experiments/4x_group_RealPLKSR_ft/models/net_g_ema_35000.safetensors
+  param_key_g: ~
+  strict_load_g: true
+  pretrain_network_d: ./workspace/src/traiNNer-redux/experiments/4x_group_RealPLKSR_ft/models/resume_models/net_d_35000.safetensors
+  param_key_d: ~
+  strict_load_d: true
+  resume_state: ~           # --auto_resume picks the newest state in experiments\<name>\training_states
+
+train:
+  ema_decay: 0.999
+  grad_clip: false
+  grad_clip_max_norm: 100
+  optim_g:
+    type: AdamW
+    lr: !!float 5e-5
+    weight_decay: 0
+    betas: [0.9, 0.99]
+  optim_d:
+    type: AdamW
+    lr: !!float 5e-5
+    weight_decay: 0
+    betas: [0.9, 0.99]
+
+  scheduler:
+    type: MultiStepLR
+    milestones: [15000, 22500]
+    gamma: 0.5
+
+  total_iter: 30000         # about 3 h at run 1's 3.1 it/s; the smoke sets the real number
+  warmup_iter: -1
+
+  losses:
+    - type: mssimloss
+      loss_weight: 0.5
+    - type: perceptualloss
+      criterion: charbonnier
+      loss_weight: 0.01
+    - type: hsluvloss
+      criterion: charbonnier
+      loss_weight: 1.0
+    - type: ganloss
+      gan_type: vanilla
+      loss_weight: 0.1
+    - type: distsloss
+      loss_weight: 0
+    - type: ldlloss
+      loss_weight: 0
+    - type: ffloss
+      loss_weight: 0
+    - type: cosimloss
+      loss_weight: 0
+    - type: fliploss
+      loss_weight: 0
+    - type: sobeledgeloss
+      loss_weight: 0
+
+  use_moa: false
+
+val:
+  val_enabled: false
+  save_img: false
+  tile_size: 0
+  tile_overlap: 8
+
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 2500
+  save_checkpoint_format: safetensors
+  use_tb_logger: true

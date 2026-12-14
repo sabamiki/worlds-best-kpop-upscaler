@@ -1,0 +1,22 @@
+# Points ComfyUI at the model folders under ./upscaler\models.
+# tools\start-comfy.cmd passes this file with --extra-model-paths-config.
+#
+# Format: ComfyUI\extra_model_paths.yaml.example, read by
+# ComfyUI\utils\extra_config.py (yaml.safe_load, each key's value is one
+# folder per line, joined onto base_path).
+# Keys: the folder names in ComfyUI\folder_paths.py lines 28-41
+# (loras, vae, text_encoders, diffusion_models, upscale_models).
+# is_default puts these folders first in each list.
+
+upscaler:
+  base_path: './upscaler\models'
+  is_default: true
+  # SeedVR2 3B and 7B int8_convrot (UNETLoader lists this folder)
+  diffusion_models: comfy/diffusion_models
+  # seedvr2_ema_vae_fp16.safetensors (VAELoader lists this folder)
+  vae: comfy/vae
+  # for later: FLUX.2 klein text encoder and the restoration LoRA
+  text_encoders: comfy/text_encoders
+  loras: comfy/loras
+  # for later: the 4x and 1x spandrel models
+  upscale_models: upscale

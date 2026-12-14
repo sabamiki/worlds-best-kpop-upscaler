@@ -1,0 +1,78 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "FLUX.2-klein-base-4B\\flux-2-klein-base-4b.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b.safetensors",
+      "type": "flux2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "FluxFaceIRApplyLoRA",
+    "inputs": {
+      "model": ["1", 0],
+      "lora_name": "lora_weights.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "flux_faceir/face.png"
+    }
+  },
+  "6": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "flux_faceir/ref1.png"
+    }
+  },
+  "7": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "flux_faceir/ref2.png"
+    }
+  },
+  "10": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "flux_faceir/ref3.png"
+    }
+  },
+  "8": {
+    "class_type": "FluxFaceIRRestoreFace",
+    "inputs": {
+      "faceir_model": ["4", 0],
+      "clip": ["2", 0],
+      "vae": ["3", 0],
+      "face_image": ["5", 0],
+      "prompt": "restore a high quality portrait photo of a person, natural skin, detailed face",
+      "resolution": 512,
+      "num_steps": 20,
+      "guidance_scale": 4.0,
+      "seed": 1183178576,
+      "reference_image_1": ["6", 0],
+      "reference_image_2": ["7", 0],
+      "reference_image_3": ["10", 0]
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["8", 0],
+      "filename_prefix": "flux_faceir/restored_face"
+    }
+  }
+}

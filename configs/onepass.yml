@@ -1,0 +1,146 @@
+# One-canvas drawing (tools/onepass.py, pipeline/onepass.py, docs/onepass.md). Every key says what it does in plain words.
+# Where a number came from, the note after it names the scratch script or recipe it was carried over from.
+
+# -- the tiles ---------------------------------------------------------------------------------------------
+tile: 1024              # side of every tile in pixels. Must be a multiple of 16. (recipe body_tex.tile)
+stride: 640             # how far apart tile starts are on the grid, in pixels. With tile 1024 and overlap 0.375 neighbours share 384 px. (plan_xmas.py)
+overlap: 0.375          # share of a tile's side that its neighbours overlap. It sets how wide the fade between tiles is: overlap x tile / 2 pixels on each inner side. (recipe body_tex.overlap)
+min_tile_px: 1500       # a grid tile is drawn when at least this many pixels of what we want drawn lie inside it. (plan_xmas.py)
+covered_at: 0.5         # every pixel we want drawn must carry at least this much summed tile weight; tiles are added until it does. (plan_xmas.py)
+
+# -- the drawing -------------------------------------------------------------------------------------------
+steps: 10               # how many denoising steps. (recipe body_tex.steps)
+strength: 0.999         # how much of the tile is redrawn: 1.0 starts from pure noise, lower keeps more of the base. (recipe body_tex.pick)
+seed: 11                # the noise. The same seed on the same plan gives the same picture. (recipe body_tex.seed)
+lora: stock             # which LoRA, by its name in configs/compositor_recipe_v7.yml (loras:). stock is the restoration LoRA the refs run used.
+
+# -- how hard the prompt pulls (CFG), per kind of tile -----------------------------------------------------
+# Higher draws more texture. 3.2 is the bar's strength (docs/taste.md "The bar", 2026-12-09): with the body part named and the
+# pore words in the prompt it gives a fine even pore stipple and no scales. With the old "a person's skin" prompt the same 3.2
+# drew a scaly shoulder, so the strength and the wording (pipeline/prompt_form.py, QUALITY and skin_prompt) go together.
+cfg:
+  default: 3.2          # any kind not listed below
+  chest: 3.2            # neck and chest
+  arm_up: 3.2           # upper arm and shoulder
+  arm_fore: 3.2         # forearm
+  mid: 3.2              # midriff
+
+# -- which reference picture goes with which kind of tile --------------------------------------------------
+# Per kind, the names of the girl's own reference areas, best first; the first one she has a crop for is used.
+# A kind none of her areas fit is never drawn as that kind (Delta has no upper-arm crop, so all her tiles are chest).
+# This reproduces plan_xmas.py's per-girl table for all five girls (docs/onepass.md).
+ref_areas:
+  chest: ["neck and chest"]
+  arm_up: ["upper arm", "shoulder and upper arm"]
+  arm_fore: ["forearm"]
+  mid: ["midriff"]
+  shoulder: ["shoulder, clean"]   # not a kind: a tile whose skin is mostly shoulder takes this crop when she has one (the bar, 2026-12-09), else its kind's crop
+
+# How much of a shoulder-and-upper-arm piece counts as the shoulder, from its top: SAM 3 marks only the cap as "shoulder" on
+# some photos and the whole upper arm on others (Gamma, Beta), so its mask is cut to this share. (plan_region.py, 2026-12-08)
+shoulder_cap: 0.35
+
+# -- stage 2, the whole person: which reference goes with which body part -----------------------------------
+# The tile's main thing decides: the body part holding the most of a skin tile, or "hair", or "item" (clothing, accessories).
+# The list is a fallback order: the first area the girl has a crop for is used. A list that ends in "none" means no
+# reference on purpose (hair has no crop for most girls; a garment never gets her skin as its reference). A skin list
+# that finds nothing is an error at plan time and never a silent no-reference.
+part_refs:
+  neck: ["neck and chest"]
+  chest: ["neck and chest"]
+  face: ["neck and chest"]
+  shoulder: ["shoulder, clean", "shoulder", "shoulder and upper arm", "upper arm", "neck and chest"]   # "shoulder, clean": a crop picked inside SAM 3's shoulder mask with no crease, hair or glitter in it (2026-12-08)
+  upper arm: ["upper arm", "shoulder and upper arm", "forearm", "neck and chest"]
+  elbow: ["forearm", "upper arm", "shoulder and upper arm", "neck and chest"]
+  forearm: ["forearm", "upper arm", "shoulder and upper arm", "neck and chest"]
+  hand: ["hand", "forearm", "upper arm", "shoulder and upper arm", "neck and chest"]
+  midriff: ["midriff", "neck and chest"]
+  hip: ["midriff", "neck and chest"]
+  thigh: ["midriff", "neck and chest"]
+  leg: ["midriff", "neck and chest"]
+  back: ["neck and chest", "midriff"]
+  skin: ["neck and chest", "midriff"]       # a skin pixel no body part reached
+  hair: ["hair", "none"]
+  item: ["none"]          # a garment gets no reference picture today. To give one item a reference crop, add a line "item:bikini top: [that crop's area name, none]" (the item's key in the form); it is looked up before this line. Nothing uses it yet.
+  background: ["none"]    # a tile that is mostly what lies behind her, with only a sliver of the person
+
+# -- stage 2, the one paste mask for the whole person -------------------------------------------------------
+# Every amount is a fraction of the frame's long side (or of its area), so it means the same on a phone shot and a poster.
+# They are xmas_mask.py's pixel amounts divided by that photo's 4320 px long side.
+person_mask:
+  guided_radius: 0.0037   # the mask's edge follows the photo's own edges (hair strands): guided-filter radius, x half the long side
+  guided_eps: 0.0004      # the guided filter's smoothing term
+  keep_out_grow: 0.006    # accessories and jewelry are kept out with this much margin around them, x half the long side
+  face_grow: 0.005        # the approved face area: the parse's face grown by this, x half the long side (radius)
+  ear_reach: 0.5         # SAM 3's "ear" prompt can return an arm or a shoulder too: a piece counts as an ear only within this much of the face's height of the face ...
+  ear_max_area: 0.3      # ... and only when it is at most this share of the face's area (photo 6: the real ears 0.07, the arm 0.53)
+  ear_grow: 0.006         # ears and earrings (SAM 3) kept out with this margin, x half the long side
+  open: 0.0012            # specks thinner than this are removed from the mask, x the long side
+  island_area: 0.00012    # separate pieces smaller than this share of the frame's area are dropped
+  erode: 0.0016           # the mask is pulled in this far from the person's edge (size of the erode window), x the long side
+  max_label_outside: 0.03    # plan-person stops when more than this share of a body part's, the hair's or an item's label pixels lie outside the paste mask without a deliberate keep-out (face, accessories, ears, text) to explain it
+  hair_grow: 0.0             # 0 = off (the default). A share of the long side: the draw and paste area is grown this far out of the hair label into the background, with a feather about as wide (sigma half of it), so flyaways and the sea inside a hair loop are drawn in the same canvas under the "hair in front of the sky or sea" prompts and the paste edge falls in open background, never along a strand. A block test turns it on with plan-person --hair-grow.
+  hardware_on_garment: 0.6   # hardware that sits ON a garment (studs, zips, buttons, eyelets) is drawn with it: a piece of the parse's accessories whose surroundings are more than this share one garment's mask is part of that garment. Everything else (earrings, a mic, a necklace, anything over skin or in the air) stays kept out.
+  hardware_ring: 0.0015      # how far around a piece "its surroundings" reach, x the long side of the parse's picture
+  feather: 0.00023        # width of the soft edge for the paste, x the long side
+
+# -- the size the canvas is drawn at -------------------------------------------------------------------------
+# draw_scale: 1.0 draws the frame at its own size (an even, pixel-fine grain). Lower draws a smaller copy of the base, the way
+# the finals' body pass did (stage_body drew at 0.5): the tiles, the plan and the canvas are at that scale, each drawn tile is
+# enlarged to frame pixels by the 4x upscaler and joined and pasted at frame size as usual. At 1.0 nothing changes.
+# The command line's --draw-scale overrides it for one job.
+draw_scale: 1.0
+# when the scale is not 1: false keeps every reference crop at its native size, true shrinks it by the same scale as the tile
+# (each side kept a multiple of 16). The 0.5 tests on the card will say which is right.
+ref_follow_scale: false
+# The rule that picks draw_scale from how big the person is in the frame. Empty on purpose: no numbers until the tests say.
+# metric: one of the numbers `plan-person --dry` prints (person_height_frac, person_height_px, face_height_px, iod_px).
+# table: rows [at least, scale]: the scale of the last row whose "at least" the measured number reaches. Used by --draw-scale auto.
+# The two anchors the rule has to reproduce, from the 2026-12-04 comparisons:
+#   photo 6 (reddit-i1bsrbpcbr4i1): full size, 1.0, was approved there (she fills about 0.9 of the frame's height).
+#   the Christmas frames: 0.5 is what the approved finals used (she is about half as big in the frame).
+draw_scale_rule:
+  metric: iod_px          # the eye distance in pixels at the base frame's size (the landmarks scaled to the frame)
+  table: [[0, 1.0]]       # every size: 1.0.
+  # Evidence: the bar (2026-12-09) is all five Christmas photos drawn at full size (eye distance 254 to 430 px), and photo 6
+  # (489 px) was approved at full size on 2026-12-04. The earlier rule sent frames under 480 px to 0.5 on his "50 scale looks
+  # good" (2026-12-04, one shoulder of Epsilon's); the bar overrules it. A request photo is measured the same way (landmarks from
+  # its prep.json), so a row can come back if a size turns up that full size doesn't suit.
+
+# -- skin strength by draw scale ------------------------------------------------------------------------------------
+# The strength for every bare-skin tile (kinds chest, arm_up, arm_fore, mid, skin) at each scale, with her reference crop.
+# Overridden by --cfg. At a scale with no row the cfg: block above applies.
+#   1.0: the bar (2026-12-09): CFG 3.2 with the body part named and the pore words, reference crop at its native size.
+#        Before that: CFG 2.5 with the plain "a person's skin" prompt (v6, photo 6's approved skin).
+#   0.5: CFG 4.0, reference crop resized with the tile. Tried on 2026-12-04 with the plain prompt and never with the bar's
+#        wording, so it is a leftover, kept for --draw-scale 0.5. (A scale other than 1.0 with no row also shrinks the
+#        reference with the tile.)
+skin_by_scale:
+  1.0: {cfg: 3.2, ref_follow_scale: false}
+  0.5: {cfg: 4.0, ref_follow_scale: true}
+
+# -- the quiet window ------------------------------------------------------------------------------------------------------
+# Nothing runs on the card from quiet_from to quiet_to (Charles; the PC's own night work). `draw` refuses to start inside it, looks
+# at the clock again after it has waited for the lock, and stops at a tile boundary when the window is quiet_stop_margin_s away,
+# saving a checkpoint that holds the half-fused step, so the same command carries on from that tile. It will not start closer than
+# quiet_start_margin_s to the window (not enough time to load the model), and it leaves the decode and the enlarge for after the
+# window when they would begin within quiet_decode_margin_s of it.
+quiet_from: "03:00"
+quiet_to: "03:50"
+quiet_stop_margin_s: 20     # one tile step takes a few seconds; this is the room to finish the one running
+quiet_start_margin_s: 90
+quiet_decode_margin_s: 150
+
+# -- the card ----------------------------------------------------------------------------------------------
+seconds_per_tile: 38.8  # card time for one tile over all steps, for the --dry estimate. (Christmas Epsilon: 19 tiles in 736.9 s)
+work_gb: 4.6            # memory kept free for a tile's activations and the picture codec. At 2.8 a tile with a reference ran out of memory. (handoff 2026-12-04b section 1)
+card_cap_gb: 12.0       # the whole card, in GB, that torch may grow to counting what the desktop already holds. Set in memory only; the recipe's 13.0 is not touched. (draw_xmas.py)
+oom_tries: 3            # a tile that runs out of memory by a hair is retried this many times in all, with the cache emptied. (draw_xmas.py)
+
+# -- joining the tiles and pasting ------------------------------------------------------------------------
+low_match_sigma: 0.03   # each drawn tile is colour-matched to the base: the base's blurred difference, blur width = this x tile side. (recipe body_tex.lowfreq_sigma)
+join_low_sigma: 16      # the smooth part of a tile is whatever a blur of this many pixels keeps; it blends over the whole overlap. (assemble_xmas.py SL)
+join_detail_sigma: 7    # the fine part comes from one tile at a time and the hand-over between tiles is smoothed by this many pixels. Seven was right when tiles were drawn together. (assemble_xmas.py SD)
+
+# -- where jobs live ---------------------------------------------------------------------------------------
+work_dir: data/onepass  # a job is a folder here: plan, checkpoint, tiles, log, the 16-bit result. The text cache is work_dir/text.

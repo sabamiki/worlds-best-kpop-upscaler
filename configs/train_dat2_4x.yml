@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/the-database/traiNNer-redux/refs/heads/master/schemas/redux-config.schema.json
+#
+# 4x DAT2 fine-tune for issue 10, run 2 (roadmap item 1, 2026-12-01). docs/issue-10-dat2.md has the why.
+#
+# Schema: traiNNer-redux's own template options/_templates/train/DAT/DAT_2_gan.yml at commit abb497d9
+# (./workspace\src\traiNNer-redux), with run 1's settings (configs/train_realplksr_4x.yml) where
+# they differ from the template.
+#
+# This file is the base. tools/train_dat2.py runs a 200-iteration smoke first, then writes the settled
+# copy to ./workspace\train\run2\train_dat2_4x.run.yml with the measured batch, use_chk,
+# total_iter and milestones, and trains from that copy. It keeps the copy, so a restart resumes with
+# the same numbers. The values below are the first smoke rung and the estimate before any measurement.
+#
+# Data (docs/issue-10-dat2.md), all under ./workspace\train\:
+#   - GROUP: run2\tiles, the run-2 clean list (tools/build_train_lists.py --run run2): run 1's photos
+#     less the 23 lower-quality reference copies of upgraded photos, plus 8 new web originals and the 36
+#     X originals of the real pairs that now train. LR by wtp (configs/wtp_phone_v2.hcl), cut into
+#     128/512 tiles. 6,559 tile pairs.
+#   - Real pairs: run2\tiles\*_real, the 36 training pairs, Han's squashed copy shrunk 4x as the LR and
+#     the X original as the GT (tools/real_pair_lr.py). 459 tile pairs, natural share.
+#   - BHI_mini: 4,500 512 px PNGs (CC-BY-4.0), LR by the same wtp config, as in run 1.
+#   - Val: run 1's 8 crops in run1\val, unchanged. The 20 test pairs and the rest of run2\holdout.csv
+#     are in no folder here.
+
+name: 4x_group_DAT2_ft
+scale: 4
+use_amp: true
+amp_bf16: true            # research 4.3: bf16 on the 4080 SUPER
+use_channels_last: true
+fast_matmul: false
+use_cuda_graph: false
+use_compile: false
+compile_mode: default
+num_gpu: auto
+manual_seed: 1024         # fixed so a rerun from scratch is comparable
+
+datasets:
+  train:
+    name: group_real_bhi
+    type: pairedimagedataset
+    dataroot_gt: [
+      ./workspace/train/run2/tiles/gt_group,
+      ./workspace/train/run2/tiles/gt_real,
+      ./workspace/train/bhi_mini/hr
+    ]
+    dataroot_lq: [
+      ./workspace/train/run2/tiles/lq_group,
+      ./workspace/train/run2/tiles/lq_real,
+      ./workspace/train/run1/lq_bhi
+    ]
+    lq_size: 64               # the DAT2 template's size; the window attention is 8x32, so 64 tiles it evenly
+    use_hflip: true
+    use_rot: true
+
+    num_worker_per_gpu: 8
+    batch_size_per_gpu: 8     # the smoke steps down to 6, then 4, if the card can't hold it
+    accum_iter: 1
+
+  val:
+    name: group_val
+    type: pairedimagedataset
+    dataroot_gt: [
+      ./workspace/train/run1/val/gt
+    ]
+    dataroot_lq: [
+      ./workspace/train/run1/val/lq
+    ]
+
+network_g:
+  type: dat_2
+  # The pretrain's header matches dat_2's defaults exactly, and a strict load of both DAT2 files into
+  # dat_2(scale=4) passed on the CPU (2026-12-01): embed_dim 180, depth 6x6, num_heads 6 (temperature
+  # [6,1,1]), split_size (8, 32) (relative_position_index [256, 256], rpe_biases [945, 2]),
+  # expansion_factor 2 (fc1 [360, 180]), resi_connection 1conv, upsampler pixelshuffle (two x2 steps,
+  # num_feat 64). So only use_chk is set here.
+  use_chk: false              # gradient checkpointing; the smoke turns it on if the card can't hold the run
+
+network_d:
+  type: dunet
+
+path:
+  # 4xRealWebPhoto_v4_dat2 over 4xBHI_dat2_otf: it was trained for web-photo damage (downscale plus
+  # compression), which is our damage, and it's already the best baseline on the real pairs
+  # (real LPIPS 0.1233 against RealPLKSR's 0.1298). It's also the "dat2" column of the scorer, so the
+  # fine-tune is judged against its own starting point.
+  pretrain_network_g: ./upscaler/models/upscale/4xRealWebPhoto_v4_dat2.safetensors
+  param_key_g: ~
+  strict_load_g: true
+  # No discriminator in the release, so dunet starts from scratch, as in run 1.
+  resume_state: ~           # --auto_resume picks the newest state in experiments\<name>\training_states
+
+train:
+  ema_decay: 0.999
+  grad_clip: false
+  grad_clip_max_norm: 100
+  optim_g:
+    type: AdamW
+    lr: !!float 5e-5          # a fine-tune, as run 1: the template's 1e-4 is for training from scratch
+    weight_decay: 0
+    betas: [0.9, 0.99]
+  optim_d:
+    type: AdamW
+    lr: !!float 5e-5
+    weight_decay: 0
+    betas: [0.9, 0.99]
+
+  scheduler:
+    type: MultiStepLR
+    milestones: [20000, 30000]   # 50% and 75% of total_iter; tools/train_dat2.py rewrites both
+    gamma: 0.5
+
+  total_iter: 40000           # an estimate; the smoke's speed sets it for 9 hours of training
+  warmup_iter: -1
+
+  # The template's GAN set, unchanged (the same set as run 1).
+  losses:
+    - type: mssimloss
+      loss_weight: 0.5
+    - type: perceptualloss
+      criterion: charbonnier
+      loss_weight: 0.01
+    - type: hsluvloss
+      criterion: charbonnier
+      loss_weight: 1.0
+    - type: ganloss
+      gan_type: vanilla
+      loss_weight: 0.1
+    - type: distsloss
+      loss_weight: 0
+    - type: ldlloss
+      loss_weight: 0
+    - type: ffloss
+      loss_weight: 0
+    - type: cosimloss
+      loss_weight: 0
+    - type: fliploss
+      loss_weight: 0
+    - type: sobeledgeloss
+      loss_weight: 0
+
+  use_moa: false
+
+val:
+  # On, every 5k, on run 1's val split only. The test pairs never go through traiNNer;
+  # tools/eval_checkpoint.py --run2 scores them after each checkpoint.
+  val_enabled: true
+  val_freq: 5000
+  save_img: true
+  tile_size: 0
+  tile_overlap: 8
+  metrics_enabled: true
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 4
+    ssim:
+      type: calculate_ssim
+      crop_border: 4
+      test_y_channel: false
+
+logger:
+  print_freq: 100
+  save_checkpoint_freq: 5000  # checkpoints every 5k, scored against the baselines and run 1's best
+  save_checkpoint_format: safetensors
+  use_tb_logger: true

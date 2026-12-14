@@ -1,0 +1,72 @@
+# wtp_dataset_destroyer config DRAFT for issue 10 (2026-12-01).
+#
+# wtp_dataset_destroyer is NOT downloaded yet, and its real config format hasn't been read.
+# What the GitHub file listing (metadata only, 2026-12-01, master at ec42ce69) does show:
+#   - its configs are HCL files (configs/default.hcl, configs/full.hcl), not YAML, so this file
+#     gets rewritten as .hcl once the schema is read;
+#   - it has steps named blur, noise, halo, compress, resize, subsampling and shift
+#     (instructions/*.md and src/process/*_degr.py). The step types below use those names,
+#     but whether blur does bilateral or chroma-only, and whether shift moves the JPEG grid, is unknown.
+# EVERY key name and the file layout below are GUESSES, marked "# guess". The values are not guesses:
+# they are the "v2" ranges in pipeline/degrade.py, tuned against Han's squashed copies next to their
+# X originals (tools/degrade_vs_real.py, sheet results\2026-12-01b\train\degrade_vs_real.jpg).
+# Once wtp is approved and its README and example configs are read, rename the keys to its schema
+# and keep the values. If wtp can't express a step (the shifted grid in step 5, for example), say so
+# and use pipeline/degrade.py for that step.
+#
+# Order is research.md 4.3's, the same as pipeline/degrade.py.
+
+input: ./workspace/train/gt_group            # guess (key name); one run per GT folder
+output: ./workspace/train/lq_group           # guess (key name); same file names, 1/4 size
+size_multiplier: 0.25                             # guess (key name); net 4x, same as the training scale
+seed: 1024                                        # guess (key name)
+
+process:                                          # guess (key name and list-of-steps layout)
+  # 1. random-kernel downscale by 4
+  - type: resize                                  # name from wtp's file list; parameters guessed
+    size: 0.25                                    # guess
+    filter: [linear, cubic, lanczos]              # guess (key); v2 dropped area: alone it came out softer than the real resize (x0.79), linear x0.95, cubic x1.21, lanczos x1.18
+
+  # 2. light noise, same sigma on each channel (0-255 scale)
+  - type: noise                                   # name from wtp's file list; parameters guessed
+    kind: gauss                                   # guess
+    gray: true                                    # guess
+    sigma: [0.0, 1.0]                             # v1 was 1 to 3; the real copies measure about 0.25
+
+  # 3. noise-reduction smear on 20% of photos: bilateral or chroma blur, even odds
+  - type: blur                                    # name from wtp's file list; parameters guessed
+    probability: 0.2                              # guess (key); v1 was 0.7
+    kind: [bilateral, chroma]                     # guess
+    bilateral_d: 5                                # guess (key)
+    bilateral_sigma_color: [10, 20]               # v1 was 15 to 35
+    bilateral_sigma_space: [1.0, 1.5]             # v1 was 1 to 2
+    chroma_sigma: [1.0, 2.0]                      # v1 was 1 to 2.5
+
+  # 4. unsharp-mask halo on 20% of photos
+  - type: halo                                    # name from wtp's file list; parameters guessed
+    probability: 0.2                              # guess (key); v1 was 0.5
+    amount: [0.05, 0.15]                          # v1 was 0.1 to 0.3
+    radius: [1.0, 1.5]
+
+  # 5. first JPEG, 4:2:0, grid shifted 1 to 7 px on 50% of photos (the rest on the picture's own grid)
+  - type: compress                                # name from wtp's file list; parameters guessed
+    algorithm: jpeg                               # guess; research 4.3 also allows HEVC, not used yet
+    quality: [80, 95]                             # v1 was 60 to 90
+    subsampling: "4:2:0"                          # guess (key); wtp also has a separate subsampling step
+    grid_shift_probability: 0.5                   # guess (key); v1 always shifted
+    grid_shift: [1, 7]                            # guess (key)
+
+  # 6. platform resize round trip on 20% of photos, back to the same size
+  - type: resize                                  # guess: two resize steps, down then back up
+    probability: 0.2                              # guess (key); v1 always did it
+    scale: [0.90, 0.98]                           # v1 was 0.85 to 0.98
+    down_filter: area                             # guess (key)
+    up_filter: cubic                              # guess (key)
+
+  # 7. repost JPEG on the picture's own grid, 4:2:0
+  - type: compress                                # name from wtp's file list; parameters guessed
+    algorithm: jpeg                               # guess; research 4.3 also allows WebP, not used yet
+    quality: [50, 70]                             # v1 was 40 to 90; every real squashed copy reads q60
+    subsampling: "4:2:0"                          # guess (key)
+
+debug_samples: 32                                 # guess (key); research 4.3: check these against real phone crops first

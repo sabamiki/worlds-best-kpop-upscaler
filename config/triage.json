@@ -1,0 +1,30 @@
+{
+  "_about": "Lines for tools/triage.py. Charles tunes these by eye; his calls in triage\\check always beat them. Sizes are the long side in pixels of real detail, so a blown-up copy counts at its true size.",
+
+  "great_long_side": 3000,
+  "_great_long_side": "the best copy's real detail is at least this long on its long side",
+  "ask_long_side": 2400,
+  "_ask_long_side": "from here up to great_long_side: ask Charles",
+
+  "great_quality": 85,
+  "_great_quality": "JPEG quality at or over this, or a lossless file (PNG)",
+  "ask_quality": 80,
+  "_ask_quality": "from here up to great_quality: ask Charles. WebP and other files with no readable quality ask too",
+
+  "bad_damage_classes": ["A", "B", "C"],
+  "_bad_damage_classes": "pipeline/measure.py route() on the best copy: A small phone or social copy, B big but grainy, C big but soft (blown up, or a smeared face: docs/processed-photos.md). Any of these is never already great",
+  "bad_flags": ["processed"],
+  "_bad_flags": "pipeline/measure.py flags on the best copy that also mean never already great: processed is smoothed then sharpened (docs/processed-photos.md)",
+
+  "stretch_steps": [2, 2.5, 3, 4],
+  "_stretch_steps": "shrink factors tried to see whether a copy is a blown-up smaller one. A copy blown up by less than the first step counts at its stored size: under 2x, blow-ups and real photos read too close together to call",
+  "stretch_cutoff": 1.42,
+  "_stretch_cutoff": "a copy that reads under this at a step loses nothing at that shrink, so it was blown up at least that much. On the real requests at 2x, blow-ups of 1.9x or more read 1.39 at most and real copies 1.47 or more",
+  "stretch_margin": 0.05,
+  "_stretch_margin": "a copy whose first reading sits less than this over the cutoff is too close to call, so it asks",
+
+  "video_frame_pattern": "_Christmas_4K\\.",
+  "_video_frame_pattern": "frames cut from the 4K video in inbox\\video: never searched, verdict upscale (from video)",
+  "own_copy_folders": ["manual"],
+  "_own_copy_folders": "request subfolders holding copies we downloaded at full size ourselves: they are their own best copy and are never searched"
+}

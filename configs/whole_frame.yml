@@ -1,0 +1,64 @@
+# Whole-frame consistency (pipeline/whole_frame.py, docs/whole-frame.md). Charles, 2026-12-02 about 21:45: "Judge
+# the whole picture, not just the crops ... a crisp face sitting on a softer body and background, which reads as a
+# beauty filter at phone size." The same numbers for every photo: nothing here is tuned to one picture.
+
+views:                 # long side in pixels; both images are shrunk to this with INTER_AREA (the original is
+  phone: 1300          # blown up with cubic when it is smaller, as a display would show it)
+  desktop: 2560
+block_views: [phone]           # a block-level flag here fails the frame (Charles judges at phone size)
+warn_views: [phone, desktop]   # warn-level flags here go on the sheet and in the verdict; the frame still ships
+cap_to_original: [desktop]     # measured at min(2560, the original's long side): a blown-up original has no
+                               # detail left to compare against (the sheet still shows 2560)
+
+# Crispness (acut): fine band |Y - G(s1)| over coarse band |G(s1) - G(s2)| on the region's edge pixels
+band_sigmas: [1.0, 3.0]  # view pixels
+edge_pct: 30             # edge pixels: the region's strongest 30% by the coarse band, on the original
+edge_floor: 3.0          # ...and at least this many levels (0-255) of coarse band, so flat skin's grain stays out
+min_edge_px: 300         # a region with fewer edge pixels gets no crispness ratio (its grain still counts)
+
+# Grain: Immerkaer sigma on the region's flattest pixels
+flat_pct: 50           # the flattest 50% by gradient, chosen on the original
+eps_grain: 0.1         # added to both sides of a grain ratio (levels)
+
+# Reported only
+smooth_sigma: 0.6      # luma blur before the Sobel gradient, view pixels
+floor_k: 2.0           # sharp = mean(max(0, gradient - floor_k x the original's Immerkaer sigma))
+
+erode_px: 3            # each region mask is eroded by this many view pixels, so region edges count for neither side
+min_px: 1500           # a region with fewer view pixels is left out
+max_aspect_diff: 0.01   # a result whose width/height differs from the original's by more than 1% is "not checked" (cropped or rotated)
+
+# Log ratios against the original's own ratio at the same size: d = ln(face/surround on the result) - the same on the
+# original; g = the same for face skin grain against body skin grain. Set on the controls (the uniform DAT2 frame
+# never passes |d| 0.07 or g -0.19) and on the phone-size eye pass (docs/whole-frame.md): every frame over the block
+# limits that I opened showed when flipped against the original at phone size. Crunch is the least sure: the Gamma
+# request's refs2 face (-0.53, warn) and refs2 v6 (-0.65, fail) look the same to me, while Christmas Epsilon's -0.41
+# looked fine, so it may need to come down to about 0.50 once there are more examples.
+block:
+  crisp: 0.30          # face crisper than a surround by x1.35 over the original's ratio: the beauty-filter look
+  crunch: 0.60         # hair, skin or clothes crisper than the face by x1.82: crisp strands round a painted face
+  crunch_vs: [hair, skin, clothing]   # a crisper background alone doesn't make the face look filtered
+  grain_drop: 0.90     # face skin lost its grain against body skin by x2.5: airbrushed skin
+  grain_rise: 0.90     # face skin grainier than body skin by x2.5: a textured face on a smooth body
+  bokeh_grain: 0.60    # the bokeh's own grain over the original's by x1.82 (the faithful 4x put grain on out-of-focus light)
+warn:
+  crisp: 0.20          # x1.22
+  crunch: 0.30         # x1.35
+  crunch_vs: [hair, skin, clothing, background]
+  grain_drop: 0.30     # x1.35
+  grain_rise: 0.60     # x1.82: the shipped 9-final frames reach +0.56 at phone size and Charles took them
+  bokeh_grain: 0.30    # x1.35
+  bokeh_crisp: 0.20    # the bokeh's own edge crispness over the original's by x1.22
+
+# The bar (Charles, 2026-12-02, on Delta's full-body v7b: "if the material were fixed, is perfect, and now the
+# bar"; since 2026-12-03 18:26 the option B build, ./upscaler\data\bar\Delta_bar_2026-12-03.png, which
+# tools/bar_check.py compares against; the numbers below were measured on the 2026-12-02 file). Its |d| per
+# surround and |g| on skin, measured against its own original; a result further from its own original than this plus
+# the margin gets an off_bar warn. Relative to each photo's original, so it carries to any photo.
+bar:
+  d:
+    phone: {skin: 0.15, clothing: 0.10, hair: 0.50}
+    desktop: {skin: 0.07, clothing: 0.07, hair: 0.51}
+  g: {phone: 0.22, desktop: 0.10}
+  margin_d: 0.15
+  margin_g: 0.30
