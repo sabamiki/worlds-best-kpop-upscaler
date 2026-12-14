@@ -8,6 +8,12 @@ What follows is the actual engineering path, including the literature rabbit hol
 
 That Christmas stage still shows the 12-day jump in one glance. At full-frame viewing size, the lighting, expression, and out-of-focus castle lights stay right where they started, while at 100% zoom the blurry video capture resolves into individual eyelashes, dark-brown iris catchlights, honeycomb microphone mesh, distinct hair strands, and fine forearm pores from the `CFG 3.2` skin pass.
 
+> "You know that joke people use to make when an image/video quality is so pristine, they say 'this is taken with OP's own eyeball'?
+>
+> This is what that is pretty much"
+>
+> - a member of the Discord server
+
 ---
 
 ## Day 0: Going straight to the literature
