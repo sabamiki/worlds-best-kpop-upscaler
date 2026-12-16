@@ -110,6 +110,29 @@ That became the final Ultra bar.
 
 ---
 
+## Day 15: does the face need its own pass?
+
+The pipeline had always drawn faces separately. A reference-guided FLUX pass redrew the face before it was masked out of the body pass and stitched back in with a soft paste, and I wasn't sure a separate face pass was really worth the seam, so I ran one stage still (800x1200 enlarged to 3200x4800) through three different orders with the same settings.
+
+- **Test A, Direct Unified:** the Kandinsky base goes straight into one whole-person FLUX pass, which draws the face along with the body.
+- **Test B, early face anchor:** a FLUX face goes onto the first Kandinsky pass before the second Kandinsky pass runs, and then the whole-person pass draws everything, face included.
+- **Test C, 4K anchor:** a FLUX face is pasted onto the 4K base, and then the whole-person pass draws everything, face included.
+
+| Run | Gallery cosine | ID vs base | Lock fails | Face sharpness (Laplacian) |
+| --- | ---: | ---: | --- | ---: |
+| Old baseline (separate face pass, masked out of the body pass) | 0.7000 | 0.9945 | none | 1660 |
+| **A: one pass** | 0.6814 | 0.9818 | none | **2174** |
+| B: early face anchor | 0.6613 | 0.9706 | gallery identity -0.037 | 1950 |
+| C: 4K face anchor | 0.6706 | 0.9749 | gallery identity -0.028 | 1932 |
+
+A was the only one of the three new orders to pass every lock, and its face actually came out the sharpest of all four, with no seam to hide either, because drawing the face in the same pass as the body leaves no paste edge. B and C both draw the face twice, and both slid past the `0.025` gallery auto-fail line. Sure, the old baseline does score a little higher on identity, which you'd expect from a pass that doesn't stray far from the base, but it gives up about a quarter of the face sharpness to get there.
+
+![Three panels at the same crop and scale: an 800x1200 stage still enlarged with a plain cubic resize, the one-pass "Test A: Direct Unified" result at 3200x4800, and an unrelated photo of the same member from a different shoot](figures/12-face-order-hero.jpg)
+
+Caveat though, this is one photo. Kandinsky had already held on to her likeness well before FLUX saw it, and I haven't tested a tiny or badly blurred face that Kandinsky loses first, where an early anchor might still help. One pass needs a hard-case A/B before it becomes the rule for every photo.
+
+---
+
 ## Every model and recipe I experimented with
 
 People sometimes assume an AI pipeline like this is just one prompt wrapped around one checkpoint, so here's the full scorecard of what I actually downloaded, trained, benchmarked, kept, or threw in the bin over those 12 days.

@@ -8,6 +8,14 @@ Look closely at the bottom zoom. Stock upscalers turn crushed social and video s
 
 This repo is a curated, scrubbed showcase copy of the live setup I run every day, with private server configs, roast banks, personal paths, and one-off scratch scripts left out. Nobody's going to download 40 GB of diffusion checkpoints and custom weights just to upscale K-pop photos on their laptop, so the real value here is the visual proof, the literature-to-product walkthrough, and the readable, tested production modules underneath (`pipeline/`, `bot/`, and the CPU-safe test suite).
 
+## Does she still look like her?
+
+![Three panels at the same crop and scale: an 800x1200 stage still enlarged with a plain cubic resize, the one-pass "Test A: Direct Unified" result at 3200x4800, and an unrelated photo of the same member from a different shoot](docs/figures/12-face-order-hero.jpg)
+
+On the left is an 800x1200 stage still enlarged to 3200x4800 with a plain cubic resize, and in the middle is the same crop after the pipeline's one-pass order, which draws the face together with the body. The photo on the right is the same member from a different shoot that the run didn't see, so you can check her eye shape and smile against it yourself.
+
+The old order drew the face in its own pass, masked it out of the body pass, and pasted it back, which left a seam to hide, while on this photo the one-pass version came out with a sharper face (Laplacian sharpness 2174 against 1660) and kept every identity lock green. But it's one photo, so I'm calling it a first result for now. The test and the full table are in [the 12-day story](docs/the-story.md#day-15-does-the-face-need-its-own-pass).
+
 ## Why I built it
 
 I run a Discord fan server for a 5-member K-pop girl group, and every so often we mint our own digital photocards (community photo collectibles) for the server. Sometimes the photos people submit are in rough shape - heavily recompressed, cropped from social feeds, or pulled straight off soft stage captures. When someone suggested running them through Upscayl or Topaz, I immediately pushed back, because I'd used both before and hated how they looked. Commercial tools like Topaz Wonder 3 or free baselines like Real-ESRGAN and Upscayl look fine on a phone thumbnail, sure, but the second you zoom in past 50%, they give themselves away. They turn real people into glossy AI doubles, invent uniform rows of fake teeth, sharpen out-of-focus bokeh into crunchy static, and warp fansite watermarks into gibberish. Not good enough.
@@ -44,6 +52,7 @@ I'm not big on eyeballing magic constants, so nearly every threshold in this pip
 | Bright/dark spot fix on 8812x10992 frame | **26,850 invented bumps removed** | Erases hallucinated Kandinsky dots (`184 -> 52` spots on small faces) while leaving real moles untouched |
 | Regression bar gate (`bar_check.py`) | **0 px diff across 1,109,605 skin px** | Guarantees refactors reproduce the approved 16-bit bar bit-for-bit before anything ships |
 | Live Discord service hardware | **10+ users on 1 RTX 4080 Super** | Cooperative GPU yielding, 13 GB watchdog, game-aware CPU suspend, and `fp32` CPU fallback keep the PC lag-free |
+| One pass vs a separate face pass (1 stage still) | **Face sharpness `2174` vs `1660`, all identity locks green** | Drawing the face in the same pass as the body removed the paste seam and beat two early-anchor orders that both failed the gallery lock |
 
 ## What's in the repo
 
